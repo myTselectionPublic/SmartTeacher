@@ -20,6 +20,12 @@ let db = { exams: [], selected: null }, contextKey, studentId, questionIndex = 0
 const exam = () => db.exams.find(e => e.id === db.selected);
 const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const selectedReport = () => reports.find(r => r.id === $('report').value);
+const allClasses = { id: 'all', name: 'All' };
+let roster = [], courseClasses = [], legacyKeys = [];
+const classOrder = new Intl.Collator('nl-BE', { numeric: true, sensitivity: 'base' });
+const directionOptions = () => options.filter(o => `${o.modelID}:${o.groupID}` === $('direction').value);
+const classLabel = () => $('class').value === 'all' ? chosen.direction : $('class').selectedOptions[0].textContent;
+const studentLabel = s => $('class').value === 'all' && courseClasses.length > 1 ? `${s.className} · ${s.name}` : s.name;
 function dismiss(id) {
   const toast = $(id);
   if (!toast) return;
@@ -53,6 +59,7 @@ function refreshDisabled() {
   $('connect').disabled = busy;
   $('new-exam').disabled = busy || !contextKey;
   $('show-class').hidden = !exam() || !students.length;
+  $('backup').title = 'Back-up van het examen met scores van alle klassen in deze groep';
   for (const id of ['edit-exam', 'backup', 'csv', 'exam-select']) $(id).disabled = busy || !exam();
   $('import').disabled = busy || !contextKey;
 }
@@ -123,23 +130,51 @@ async function connect() {
   await loadDirection();
 }
 async function loadDirection() {
-  const choices = options.filter(o => `${o.modelID}:${o.groupID}` === $('direction').value);
-  select('class', [...new Map(choices.map(o => [o.classID, { id: o.classID, name: o.className }])).values()]);
-  await loadClass();
+  const classes = new Map(directionOptions().map(o => [String(o.classID), { id: String(o.classID), name: o.className }]));
+  select('class', [allClasses, ...[...classes.values()].sort((a, b) => classOrder.compare(a.name, b.name))]);
+  await loadClass(true);
 }
-async function loadClass() {
-  const choices = options.filter(o => `${o.modelID}:${o.groupID}` === $('direction').value && o.classID === $('class').value);
-  select('course', choices.map(o => ({ id: o.key, name: o.course })));
+function filterRoster() {
+  const id = $('class').value;
+  students = id === 'all' ? roster : roster.filter(s => s.classID === id);
+  $('search').value = '';
+  history = [];
+  if (!students.some(s => s.id === studentId)) {
+    studentId = students[0]?.id;
+    questionIndex = 0;
+  }
+}
+async function loadClass(reset = false) {
+  const choices = directionOptions().filter(o => $('class').value === 'all' || String(o.classID) === $('class').value);
+  const courses = new Map(choices.map(o => [String(o.courseID), { id: String(o.courseID), name: o.course }]));
+  select('course', [...courses.values()], reset ? undefined : $('course').value);
+  if (!reset && contextKey && chosen && String(chosen.courseID) === $('course').value) {
+    filterRoster();
+    render();
+    return;
+  }
   await loadCourse();
 }
 async function loadCourse() {
-  chosen = options.find(o => o.key === $('course').value);
+  courseClasses = directionOptions().filter(o => String(o.courseID) === $('course').value)
+    .sort((a, b) => classOrder.compare(a.className, b.className));
+  chosen = courseClasses[0];
   invalidateContext(); select('report', []);
   if (!chosen) return;
   notice('Leerlingen en rapporten laden…');
-  const result = await rpc('init', [[chosen.courseID], [chosen.ownerID], teacher, [chosen.modelID, chosen.groupID], 0, 0]);
-  students = studentsFromInit(result, chosen.classID);
-  reports = reportOptions(result);
+  const byOwner = new Map(), pupils = new Map();
+  for (const entry of courseClasses) {
+    if (!byOwner.has(entry.ownerID)) {
+      const result = await rpc('init', [[entry.courseID], [entry.ownerID], teacher, [entry.modelID, entry.groupID], 0, 0]);
+      byOwner.set(entry.ownerID, result);
+    }
+    for (const pupil of studentsFromInit(byOwner.get(entry.ownerID), entry.classID)) {
+      pupils.set(pupil.id, { ...pupil, classID: String(entry.classID), className: entry.className });
+    }
+  }
+  roster = [...pupils.values()];
+  filterRoster();
+  reports = [...new Map([...byOwner.values()].flatMap(reportOptions).map(r => [r.id, r])).values()];
   select('report', reports);
   await loadReport();
 }
@@ -150,15 +185,39 @@ async function loadReport() {
     const data = await rpc('getEvaluations', [report.rpcId, teacher, [chosen.courseID], chosen.groupID, 0, [chosen.modelID, chosen.groupID]]);
     evaluations = (data?.head ?? []).filter(e => Number(e.evaltype) === 1 && !e.formula);
   }
-  contextKey = ['examenteller-v1', origin, teacher, workyear, chosen.modelID, chosen.groupID, chosen.classID, chosen.courseID, report.id].join('|');
+  const keyFor = classID => ['examenteller-v1', origin, teacher, workyear, chosen.modelID, chosen.groupID, classID, chosen.courseID, report.id].join('|');
+  const key = keyFor(demo ? chosen.classID : 'all');
+  const classes = new Map(courseClasses.map(o => [keyFor(o.classID), o.className]));
+  legacyKeys = [...classes.keys()];
   await saveChain;
-  const stored = await read(contextKey);
+  let stored = await read(key);
+  let migrate = false;
+  if (!stored && !demo) {
+    // Keep independently edited class exams separate, even when their names match.
+    const previous = [];
+    for (const [oldKey, name] of classes) {
+      const old = await read(oldKey);
+      if (old) previous.push({ old, name });
+    }
+    if (previous.length) {
+      stored = { exams: [], selected: previous[0].old.selected };
+      for (const { old, name } of previous) {
+        for (const e of old.exams) {
+          if (previous.length > 1) e.name += ` (${name})`;
+          if (stored.exams.some(other => other.id === e.id)) e.id = uid();
+          stored.exams.push(e);
+        }
+      }
+      migrate = true;
+    }
+  }
   if (stored) {
     if (!Array.isArray(stored.exams)) throw new Error('De opgeslagen examens zijn niet leesbaar. Importeer een back-up.');
-    const migrate = stored.exams.some(e => !e.categories || questions(e).some(q => 'label' in q));
+    migrate ||= stored.exams.some(e => !e.categories || questions(e).some(q => 'label' in q));
     stored.exams.forEach(validateExam); db = stored;
-    if (migrate) persist();
   }
+  contextKey = key;
+  if (migrate) persist();
   if (!db.exams.length) { const e = makeExam(); db = { exams: [e], selected: e.id }; persist(); }
   if (!exam()) db.selected = db.exams[0].id;
   studentId = students[0]?.id; questionIndex = 0;
@@ -182,11 +241,14 @@ function selectStudent(id) {
 function renderStudents() {
   $('student-count').textContent = students.length;
   const search = $('search').value.toLocaleLowerCase();
-  $('students').innerHTML = students.filter(s => s.name.toLocaleLowerCase().includes(search)).map(s => {
+  const grouped = $('class').value === 'all';
+  $('students').innerHTML = students.filter(s => studentLabel(s).toLocaleLowerCase().includes(search)).map((s, i, visible) => {
+    const heading = grouped && (!i || visible[i - 1].classID !== s.classID)
+      ? `<h3 class="student-class">${escape(s.className)}</h3>` : '';
     const t = exam() ? totals(exam(), s.id) : { answered: 0, count: 0 };
     const complete = t.count > 0 && t.answered === t.count;
     const active = !viewingClass && studentId === s.id;
-    return `<button class="student ${active ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${active}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
+    return `${heading}<button class="student ${active ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${active}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
   }).join('');
 }
 // Keep headers sticky to the page unless the table needs horizontal scrolling.
@@ -210,14 +272,20 @@ function renderClassOverview() {
   ]);
   columns.push({ name: 'Totaal', score: id => examTotals(e, id) });
   const rows = students.map(student => ({
-    name: student.name,
+    student,
     scores: columns.map(column => column.score(student.id))
   }));
+  const classes = new Map();
+  for (const row of rows) {
+    const id = row.student.classID;
+    if (!classes.has(id)) classes.set(id, []);
+    classes.get(id).push(row);
+  }
   const stats = columns.map((_, i) => classStats(rows.map(row => row.scores[i])));
   const cell = t => !t.answered ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
     `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
-  $('class-context').textContent = `${chosen.className} · ${e.name} · ${students.length} leerlingen`;
+  $('class-context').textContent = `${classLabel()} · ${e.name} · ${students.length} leerlingen`;
   $('class-results').innerHTML = `
     <colgroup></colgroup>${groups.map(({ categories }) => `<colgroup span="${categories.length + 1}"></colgroup>`).join('')}<colgroup></colgroup>
     <thead><tr><th rowspan="${detailed ? 2 : 1}" scope="col">Leerling</th>
@@ -226,8 +294,11 @@ function renderClassOverview() {
         `<th rowspan="2" scope="col">Totaal<small>/ ${fmt(rows[0].scores.at(-1).max)}</small></th></tr><tr>` : ''}
       ${(detailed ? columns.slice(0, -1) : columns).map(({ name, subtotal }, i) =>
         `<th scope="col" class="${subtotal ? 'subtotal' : ''}">${escape(name)}<small>/ ${fmt(rows[0].scores[i].max)}</small></th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>${row.scores.map((t, i) =>
-      `<td class="${columns[i].subtotal ? 'subtotal' : ''}">${cell(t)}</td>`).join('')}</tr>`).join('')}</tbody>
+    ${[...classes.values()].map(group => `<tbody>
+      ${$('class').value === 'all' ? `<tr><th scope="rowgroup" colspan="${columns.length + 1}"><span>${escape(group[0].student.className)}</span></th></tr>` : ''}
+      ${group.map(row => `<tr><th scope="row">${escape(row.student.name)}</th>${row.scores.map((t, i) =>
+        `<td class="${columns[i].subtotal ? 'subtotal' : ''}">${cell(t)}</td>`).join('')}</tr>`).join('')}
+    </tbody>`).join('')}
     <tfoot>${statRow('Gemiddelde', 'average')}${statRow('Mediaan', 'median')}
       <tr><th scope="row">Volledig nagekeken</th>${stats.map(s => `<td>${s.count} / ${students.length}</td>`).join('')}</tr>
     </tfoot>`;
@@ -251,7 +322,7 @@ function render() {
   if (viewingClass) return renderClassOverview();
   const qs = questions(e), t = examTotals(e, studentId);
   questionIndex = Math.max(0, Math.min(questionIndex, qs.length - 1));
-  $('exam-title').textContent = `${chosen.className} / ${chosen.course} / ${e.name}`;
+  $('exam-title').textContent = `${student.className ?? classLabel()} / ${chosen.course} / ${e.name}`;
   $('student-name').textContent = student.name.replace(/^\d+\.\s*/, '');
   $('progress-label').textContent = `${t.answered} van ${t.count} vragen ingevoerd · ${selectedReport()?.name ?? ''}`;
   $('total').textContent = `${fmt(t.scored)} / ${fmt(t.max)}`;
@@ -443,8 +514,9 @@ async function demoMode() {
   demo = true; teacher = 'demo'; origin = 'demo'; workyear = '2026-2027';
   chosen = { key: 'demo', modelID: 'demo', groupID: 'demo', classID: 'demo', courseID: 'demo', className: '5LA', course: 'Latijn', direction: 'Latijn-Wetenschappen', year: 'Vijfde jaar' };
   options = [chosen]; reports = [{ id: 'period:demo', rpcId: 'demo', kind: 'period', name: 'Kerstrapport · ST1 (voorbeeld)' }];
-  select('direction', [{ id: 'demo:demo', name: 'Vijfde jaar / Latijn-Wetenschappen' }]); select('class', [{ id: 'demo', name: '5LA' }]); select('course', [{ id: 'demo', name: 'Latijn' }]); select('report', reports);
-  students = ['1. De Smet, Emma', '2. Janssens, Lucas', '3. Peeters, Noor', '4. Willems, Arthur', '5. Maes, Louise'].map((name, i) => ({ id: `demo-${i}`, name }));
+  select('direction', [{ id: 'demo:demo', name: 'Vijfde jaar / Latijn-Wetenschappen' }]); select('class', [allClasses, { id: 'demo', name: '5LA' }]); select('course', [{ id: 'demo', name: 'Latijn' }]); select('report', reports);
+  roster = ['1. De Smet, Emma', '2. Janssens, Lucas', '3. Peeters, Noor', '4. Willems, Arthur', '5. Maes, Louise'].map((name, i) => ({ id: `demo-${i}`, name, classID: chosen.classID, className: chosen.className }));
+  courseClasses = [chosen]; filterRoster();
   $('connection').textContent = 'Voorbeeldmodus';
   await loadReport();
   if (exam().name === 'Nieuw examen' && questions(exam()).length === 1 && !Object.keys(exam().scores).length) {
@@ -456,7 +528,10 @@ async function demoMode() {
 
 $('connect').onclick = () => run(connect);
 $('demo').onclick = () => run(demoMode);
-for (const [id, fn] of [['direction', loadDirection], ['class', loadClass], ['course', loadCourse], ['report', loadReport]]) $(id).onchange = () => run(async () => { if (!demo) await fn(); });
+for (const [id, fn] of [['direction', loadDirection], ['class', loadClass], ['course', loadCourse], ['report', loadReport]]) $(id).onchange = () => run(async () => {
+  if (!demo) await fn();
+  else if (id === 'class') { filterRoster(); render(); }
+});
 $('students').onclick = event => { const b = event.target.closest('[data-student]'); if (b && !busy && exam()) selectStudent(b.dataset.student); };
 $('search').oninput = renderStudents;
 $('questions').onclick = event => { const b = event.target.closest('[data-question]'); if (b) { questionIndex = Number(b.dataset.question); render(); } };
@@ -548,7 +623,7 @@ $('exam-form').onsubmit = event => {
   catch (error) { $('editor-error').textContent = error.message; }
 };
 $('backup').onclick = () => download(`${exam().name}.json`, JSON.stringify({ version: 1, contextKey, exam: exam() }, null, 2), 'application/json');
-$('csv').onclick = () => download(`${exam().name}-${chosen.className}.csv`, csvExport(exam(), students), 'text/csv;charset=utf-8');
+$('csv').onclick = () => download(`${exam().name}-${classLabel()}.csv`, csvExport(exam(), students.map(s => ({ ...s, name: studentLabel(s) }))), 'text/csv;charset=utf-8');
 $('import').onchange = event => run(async () => {
   const file = event.target.files[0]; event.target.value = ''; if (!file) return;
   if (!contextKey) throw new Error('Selecteer eerst een klas en rapport.');
@@ -558,7 +633,7 @@ $('import').onchange = event => run(async () => {
   const imported = validateExam(data.exam);
   // Import always makes a separate exam, preserving all existing work.
   imported.id = uid(); imported.name += ' (import)';
-  const sameContext = data.contextKey === contextKey;
+  const sameContext = data.contextKey === contextKey || legacyKeys.includes(data.contextKey);
   if (!sameContext) imported.scores = {};
   db.exams.push(imported); db.selected = imported.id; history = []; questionIndex = 0; persist(); render();
   if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');

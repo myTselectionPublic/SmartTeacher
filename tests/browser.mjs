@@ -202,7 +202,7 @@ try {
   await scaled.click('aside a#show-class');
   assert.ok(await scaled.$('main section#class-overview:not([hidden])'));
   assert.equal(await scaled.$('.student.active'), null);
-  const results = () => scaled.$$eval('#class-results tbody tr, #class-results tfoot tr',
+  const results = () => scaled.$$eval('#class-results tbody tr:has(td), #class-results tfoot tr',
     rows => rows.map(row => [...row.cells].slice(1).map(cell => cell.textContent)));
   const partial = await results();
   assert.equal(partial.length, 8);
@@ -233,7 +233,7 @@ try {
   await scaled.click('#show-categories');
   assert.deepEqual(await results(), graded);
   await scaled.$eval('#class-results tbody', body => {
-    for (let i = 0; i < 30; i++) body.append(body.rows[0].cloneNode(true));
+    for (let i = 0; i < 30; i++) body.append(body.rows[1].cloneNode(true));
   });
   assert.ok(await scaled.$eval('.class-scroll', el => el.clientHeight > innerHeight && el.scrollHeight === el.clientHeight));
   await scaled.setViewport({ width: 760, height: 650 });
@@ -248,11 +248,11 @@ try {
   // Test the connected UI, RPC arguments, class filtering and context isolation.
   const connected = await browser.newPage();
   await connected.evaluateOnNewDocument(() => {
-    const saved = {};
+    const saved = JSON.parse(localStorage.getItem('mock-group-storage') || '{}');
     window.chrome = { runtime: { sendMessage: async msg => {
       const { method, params } = msg; let result;
       if (method === 'getSessionUser') result = 42;
-      else if (method === 'getNavigation') result = { currentWorkyear: 'test-year', navigation: [{ raw: 'Vijfde jaar', children: [{ raw: 'Latijn', children: ['A', 'B'].map((cls, i) => ({ raw: cls, crum: { path: `Vijfde jaar&#187;Latijn&#187;${cls}` }, data: [{ coursename: 'Latijn', data: { classID: String(i + 1), groupID: '2', modelID: '3', courseID: '4', ownerID: String(i + 10) } }] })) }] }] };
+      else if (method === 'getNavigation') result = { currentWorkyear: 'test-year', navigation: [{ raw: 'Vijfde jaar', children: [{ raw: 'Latijn', children: ['A', 'B'].map((cls, i) => ({ raw: cls, crum: { path: `Vijfde jaar&#187;Latijn&#187;${cls}` }, data: [{ coursename: 'Latijn', data: { classID: String(i + 1), groupID: '2', modelID: '3', courseID: '4', ownerID: String(i + 10) } }] })).reverse() }] }] };
       else if (method === 'init') {
         if (params[3].join(',') !== '3,2' || params[0][0] !== '4') throw new Error('Wrong init arguments');
         result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1' }] };
@@ -260,22 +260,72 @@ try {
         if (params[0] !== '5' || params[1] !== 42) throw new Error('Wrong evaluation arguments'); result = { head: [] };
       } else throw new Error('Unexpected RPC');
       return { ok: true, result, origin: 'https://test.smartschool.be' };
-    } }, storage: { local: { get: async key => ({ [key]: saved[key] }), set: async obj => Object.assign(saved, structuredClone(obj)) } } };
+    } }, storage: { local: { get: async key => ({ [key]: structuredClone(saved[key]) }), set: async obj => {
+      Object.assign(saved, structuredClone(obj));
+      localStorage.setItem('mock-group-storage', JSON.stringify(saved));
+    } } } };
   });
   connected.on('pageerror', e => errors.push(e.message));
   await connected.goto(`${base}?source=123`); await connected.waitForSelector('.question.active');
-  assert.equal(await connected.$$eval('.student', els => els.length), 1);
+  assert.deepEqual(await connected.$$eval('#class option', els => els.map(el => el.textContent)), ['All', 'A', 'B']);
+  assert.equal(await connected.$eval('#class', el => el.value), 'all');
+  assert.equal(await connected.$$eval('#course option', els => els.length), 1);
+  assert.equal(await connected.$$eval('.student', els => els.length), 2);
+  assert.deepEqual(await connected.$$eval('#students .student-class, #students strong', els => els.map(el => el.textContent)),
+    ['A', 'Student A', 'B', 'Student B']);
+  await connected.type('#search', 'Student B');
+  assert.deepEqual(await connected.$$eval('.student-class', els => els.map(el => el.textContent)), ['B']);
+  await connected.$eval('#search', el => { el.value = ''; el.dispatchEvent(new Event('input')); el.blur(); });
   assert.equal(await connected.$eval('#student-name', el => el.textContent), 'Student A');
   await connected.keyboard.press('j');
+  await connected.keyboard.press('x');
+  assert.equal(await connected.$eval('#student-name', el => el.textContent), 'Student B');
   await connected.select('#class', '2');
+  assert.equal(await connected.$$eval('.student', els => els.length), 1);
+  assert.equal(await connected.$('.student-class'), null);
   await connected.waitForFunction(() => document.querySelector('#student-name').textContent === 'Student B');
   assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
+  await connected.keyboard.press('l');
+  await connected.click('#edit-exam');
+  await connected.$eval('#edit-name', el => { el.value = 'Groepsexamen'; });
+  await connected.click('#exam-form button[type="submit"]');
   await connected.select('#class', '1');
+  assert.equal(await connected.$eval('#exam-select option:checked', el => el.textContent), 'Groepsexamen');
   await connected.waitForFunction(() => document.querySelector('#student-name').textContent === 'Student A');
   assert.match(await connected.$eval('#total', el => el.textContent), /^1 \/ 3/);
+  await connected.reload(); await connected.waitForSelector('.question.active');
+  await connected.click('#show-class');
+  assert.deepEqual(await connected.$$eval('#class-results tbody', groups => groups.map(group =>
+    [group.querySelector('[scope="rowgroup"]').textContent, group.querySelector('[scope="row"]').textContent, group.querySelector('td').textContent])),
+    [['A', 'Student A', '1'], ['B', 'Student B', '2']]);
+  await connected.select('#class', '2');
+  assert.equal(await connected.$$eval('#class-results tbody tr', rows => rows.length), 1);
+  await connected.click('[data-student="pupil_2_2"]');
   await connected.select('#report', 'report:6');
   await connected.waitForFunction(() => document.querySelector('#report').disabled === false);
   assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
+  // Simulate two older class-specific stores with independent scores and identical exam names.
+  await connected.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('mock-group-storage'));
+    const groupKey = Object.keys(saved).find(key => key.endsWith('|all|4|period:5'));
+    const original = saved[groupKey];
+    delete saved[groupKey];
+    for (const id of ['1', '2']) {
+      const old = structuredClone(original);
+      const pupil = 'pupil_' + id + '_' + id;
+      old.exams[0].scores = { [pupil]: old.exams[0].scores[pupil] };
+      saved[groupKey.replace('|all|', '|' + id + '|')] = old;
+    }
+    localStorage.setItem('mock-group-storage', JSON.stringify(saved));
+  });
+  await connected.reload(); await connected.waitForSelector('.question.active');
+  assert.deepEqual(await connected.$$eval('#exam-select option', els => els.map(el => el.textContent)), ['Groepsexamen (A)', 'Groepsexamen (B)']);
+  assert.equal(await connected.$eval('#total', el => el.textContent), '1 / 3');
+  await connected.select('#exam-select', await connected.$eval('#exam-select option:last-child', el => el.value));
+  await connected.click('[data-student="pupil_2_2"]');
+  assert.equal(await connected.$eval('#total', el => el.textContent), '2 / 3');
+  await connected.reload(); await connected.waitForSelector('.question.active');
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 2);
   assert.deepEqual(errors, []);
   console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, keyboard clearing, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

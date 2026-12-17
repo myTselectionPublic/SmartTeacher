@@ -15,6 +15,8 @@ button,.button,select{line-height:18px}
 select{height:38px;padding-top:9px;padding-bottom:9px}
 #show-class{display:block;color:var(--green);font-weight:600;text-decoration:none;padding:12px;margin-bottom:20px;border:1px solid var(--border);border-radius:7px}
 #show-class:hover,#show-class[aria-current="page"]{background:#e8f1eb;border-color:#acc4b7}
+.student-class{margin:10px 0 0;padding:6px 9px;border-bottom:1px solid var(--border);font-size:12px;color:var(--green)}
+.student-class:first-child{margin-top:0}
 #class-overview{margin-top:28px;overflow-wrap:anywhere}
 #class-overview .class-scroll{margin-top:20px;isolation:isolate}
 body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.footer-hint){display:none}
@@ -35,6 +37,8 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 #class-results .subtotal{border-right:1px solid #c5dace}
 #class-results small{display:block;margin-top:4px;font-weight:400;color:#52685c}
 #class-results tbody th{font-weight:500}
+#class-results tbody th[scope="rowgroup"]{text-align:left;background:#edf4ef;color:var(--green);font-weight:650;padding:9px 16px}
+#class-results th[scope="rowgroup"] span{position:sticky;left:16px}
 #class-results tbody tr:hover>*{background:#edf4ef}
 #class-results tfoot tr>*{background:#e8f1eb;font-weight:650}
 #class-results tfoot tr:last-child>*{font-size:11px;color:#52685c;font-weight:400;border-bottom:0}
