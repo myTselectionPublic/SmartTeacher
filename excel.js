@@ -1,4 +1,4 @@
-import { fmt } from './core.js';
+import { fmt, previewComment, selectedComment } from './core.js';
 
 // Uncompressed ZIP entries keep the downloadable workbook entirely local.
 function zip(files) {
@@ -59,8 +59,8 @@ const styles = `<styleSheet xmlns="${ns}">
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-export function classWorkbook({ detailed, groups, columns, rows, classes, stats, context, grouped }) {
-  const width = columns.length + 1, last = column(width);
+function worksheet(width) {
+  const last = column(width);
   if (width > 16384) throw new Error('Te veel kolommen voor Excel. Verberg de subcategorieën en probeer opnieuw.');
   const lines = [], merges = [];
   function row(height, cells) {
@@ -78,6 +78,33 @@ export function classWorkbook({ detailed, groups, columns, rows, classes, stats,
     row(height, [[1, text, style]]);
     merges.push(`A${lines.length}:${last}${lines.length}`);
   }
+  return { lines, merges, row, banner, last };
+}
+
+export function commentWorkbook(exam, students) {
+  const widths = [16, 32, 24, 24, 80];
+  const { lines, merges, row, banner } = worksheet(widths.length);
+  banner('Vakcommentaar', 1, 26);
+  banner(exam.name, 0, 25);
+  row(24, ['Klas', 'Leerling', 'Gekozen tekst', 'Status', 'Vakcommentaar'].map((label, i) => [i + 1, label, 7]));
+  for (const student of students) {
+    const template = selectedComment(exam.comments, student.id);
+    const result = template && previewComment(exam, student, template);
+    const status = !result ? 'Geen tekst gekozen' : result.incomplete ? 'Onvolledig' : 'Klaar';
+    const text = result && !result.incomplete ? result.text : '';
+    if (text.length > 32767) throw new Error('Een vakcommentaar is te lang voor één Excel-cel (maximaal 32.767 tekens).');
+    const lineCount = text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 68)), 0);
+    row(Math.min(409, Math.max(32, 16 * lineCount + 10)), [
+      [1, student.className, 0], [2, student.name, 0], [3, template?.name ?? '', 0],
+      [4, status, 3], [5, text, 0]
+    ]);
+  }
+  return workbook('Vakcommentaar', lines, merges, 3, widths);
+}
+
+export function classWorkbook({ detailed, groups, columns, rows, classes, stats, context, grouped }) {
+  const { lines, merges, row, banner, last } = worksheet(columns.length + 1);
+  const width = columns.length + 1;
   banner('Klasoverzicht', 1, 26);
   banner(context, 0, 30);
   const title = i => `${columns[i].name}\n/ ${fmt(rows[0].scores[i].max)}`;
@@ -114,9 +141,13 @@ export function classWorkbook({ detailed, groups, columns, rows, classes, stats,
   }
   row(23, [[1, 'Volledig nagekeken', 7], ...stats.map((s, i) => [i + 2, `${s.count} / ${rows.length}`, 6])]);
   banner('— Geen score ingevoerd · * Voorlopige score. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee.', 0, 42);
+  return workbook('Klasoverzicht', lines, merges, frozen, [36, ...columns.map(() => 19)]);
+}
+
+function workbook(name, lines, merges, frozen, widths) {
   const sheet = `<worksheet xmlns="${ns}">
     <sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="${frozen}" topLeftCell="B${frozen + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
-    <cols><col min="1" max="1" width="36" customWidth="1"/><col min="2" max="${width}" width="19" customWidth="1"/></cols>
+    <cols>${widths.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
     <sheetData>${lines.join('')}</sheetData>
     <mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>
     <pageSetup orientation="landscape"/>
@@ -132,7 +163,7 @@ export function classWorkbook({ detailed, groups, columns, rows, classes, stats,
       <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
     </Types>`,
     '_rels/.rels': relationships([['officeDocument','xl/workbook.xml']]),
-    'xl/workbook.xml': `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="Klasoverzicht" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/workbook.xml': `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': relationships([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']]),
     'xl/styles.xml': styles,
     'xl/worksheets/sheet1.xml': sheet

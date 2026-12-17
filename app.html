@@ -75,16 +75,20 @@
       </div>
       <p id="export-name"></p>
       <button id="backup-setup" class="export-option">
-        <strong>Alleen examenopbouw</strong><span>JSON</span>
-        <small>Vragen, onderdelen, categorieën, datums en maxima zonder leerlinggegevens. Importeer dit bestand om het examen opnieuw te gebruiken.</small>
+        <strong>Examenopbouw en vakcommentaar</strong><span>JSON</span>
+        <small>Hergebruik alle vragen, onderdelen, categorieën, datums, maxima en commentaarsjablonen in een andere groep. De standaardtekst gaat mee, scores en keuzes per leerling blijven achter.</small>
       </button>
       <button id="backup" class="export-option">
         <strong>Volledige back-up</strong><span>JSON</span>
-        <small>Examenopbouw en scores van alle klassen in de groep. Importeer de back-up in dezelfde groep, hetzelfde vak en dezelfde rapportperiode om de scores te herstellen.</small>
+        <small>Examenopbouw, vakcommentaar, scores en tekstkeuzes van alle klassen in de groep. Alleen in dezelfde groep, hetzelfde vak en dezelfde rapportperiode worden scores en individuele keuzes hersteld.</small>
       </button>
       <button id="excel" class="export-option">
         <strong>Klasoverzicht in Excel</strong><span>XLSX</span>
         <small>Scores per onderdeel en totaal, met gemiddelde en mediaan zoals in het klasoverzicht. <b id="excel-scope"></b></small>
+      </button>
+      <button id="export-comments" class="export-option">
+        <strong>Vakcommentaar per leerling</strong><span>XLSX</span>
+        <small>Excel met de gekozen tekst per leerling, inclusief ingevulde velden. Ontbrekende of onvolledige teksten blijven leeg en krijgen een status. <b id="comments-scope"></b></small>
       </button>
       <button id="csv" class="export-option">
         <strong>Resultaten per leerling</strong><span>CSV</span>

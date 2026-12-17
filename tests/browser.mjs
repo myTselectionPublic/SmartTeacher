@@ -338,14 +338,21 @@ try {
       window.xlsx = fetch(this.href).then(response => response.arrayBuffer());
     };
   });
-  async function checkExcel(layout) {
+  async function downloadExcel(selector, layout) {
     await scaled.click('#export');
-    await scaled.click('#excel');
+    await scaled.click(selector);
     const bytes = Buffer.from(await scaled.evaluate(async () => Array.from(new Uint8Array(await window.xlsx))));
     assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+    if (process.env.XLSX_CHECK_DIR) await fs.writeFile(path.join(process.env.XLSX_CHECK_DIR, layout + '.xlsx'), bytes);
+    return bytes;
+  }
+  const comments = await downloadExcel('#export-comments', 'comments');
+  assert.ok(comments.includes('Emma 1 10 0,5 5') && comments.includes('Dag Noor'));
+  assert.ok(comments.includes('Onvolledig') && !comments.includes('{{'));
+  async function checkExcel(layout) {
+    const bytes = await downloadExcel('#excel', layout);
     assert.equal(bytes.includes('Taal hernoemd'), layout === 'detailed');
     assert.ok(bytes.includes('AVERAGE(') && bytes.includes('MEDIAN('));
-    if (process.env.XLSX_CHECK_DIR) await fs.writeFile(path.join(process.env.XLSX_CHECK_DIR, layout + '.xlsx'), bytes);
   }
   await checkExcel('detailed');
   await scaled.click('#show-categories');
@@ -367,6 +374,19 @@ try {
   }));
   await scaled.setViewport({ width: 1024, height: 650 });
   await scaled.click('[data-student="demo-0"]');
+
+  async function commentBackup(selector) {
+    await scaled.click('#export');
+    await scaled.click(selector);
+    return scaled.evaluate(async () => JSON.parse(new TextDecoder().decode(await window.xlsx)));
+  }
+  const portable = await commentBackup('#backup-setup');
+  const full = await commentBackup('#backup');
+  assert.equal(portable.exam.comments.templates.length, 2);
+  assert.ok(full.exam.comments.choices['demo-2']);
+  assert.deepEqual(portable.exam.comments, { ...full.exam.comments, choices: {} });
+  assert.deepEqual(portable.exam.scores, {});
+  assert.ok(!JSON.stringify(portable).includes('demo-'));
 
   // Test the connected UI, RPC arguments, class filtering and context isolation.
   const connected = await browser.newPage();
@@ -488,6 +508,28 @@ try {
   assert.equal(await connected.$eval('#delete-exam', el => el.disabled), true);
   await connected.click('#new-exam');
   await connected.waitForSelector('#editor[open]');
+  await connected.click('#cancel-editor');
+  for (const data of [portable, full]) {
+    await connected.evaluate(data => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([JSON.stringify(data)], 'exam.json', { type: 'application/json' }));
+      const input = document.querySelector('#import');
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change'));
+    }, data);
+    await connected.waitForFunction(count => document.querySelector('#exam-select').options.length === count,
+      { timeout: 5000 }, data === portable ? 2 : 3);
+    assert.equal(await connected.$eval('#total', el => el.textContent), '0 / 42');
+    await connected.click('#questions .question');
+    await connected.keyboard.type('jjjj');
+    await connected.click('#show-class');
+    await connected.click('#comments');
+    assert.equal(await connected.$eval('#comment-default', el => el.value), portable.exam.comments.defaultId);
+    assert.equal(await connected.$eval('#comment-output', el => el.textContent), 'Student 3,5 10 2 5');
+    assert.equal(await connected.$eval('#comment-choice', el => el.value), '');
+    await connected.click('#comment-close');
+    await connected.click('[data-student="pupil_1_1"]');
+  }
   assert.deepEqual(errors, []);
   console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, keyboard clearing, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

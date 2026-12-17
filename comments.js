@@ -1,4 +1,4 @@
-import { uid, commentFields, previewComment } from './core.js';
+import { uid, commentFields, previewComment, selectedComment } from './core.js';
 
 export function initComments({ exam, pupils, persist }) {
   const el = key => document.getElementById('comment-' + key);
@@ -6,7 +6,7 @@ export function initComments({ exam, pupils, persist }) {
   let data, roster, fields, editing, dirty;
   const student = () => roster.find(s => s.id === el('student').value);
   const find = id => data.templates.find(t => t.id === id);
-  const selected = () => find(data.choices[student().id]) ?? find(data.defaultId);
+  const selected = () => selectedComment(data, student().id);
   const status = text => { el('status').textContent = text; };
   const discard = () => !dirty || confirm('Niet-opgeslagen wijzigingen aan de tekst verwerpen?');
   function options(key, label, value) {

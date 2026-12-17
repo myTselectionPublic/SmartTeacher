@@ -1,7 +1,7 @@
 import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
-import { classWorkbook } from './excel.js';
+import { classWorkbook, commentWorkbook } from './excel.js';
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
 if (session) {
@@ -686,8 +686,18 @@ $('export').onclick = () => {
   $('export-name').textContent = exam().name;
   $('export-scope').textContent = $('class').value === 'all' ? 'Alle klassen in de groep.' : `Alleen klas ${classLabel()}.`;
   $('excel').disabled = !students.length;
+  $('export-comments').disabled = !students.length || !exam().comments?.templates.length;
+  $('comments-scope').textContent = $('export-comments').disabled
+    ? 'Kies eerst leerlingen en bewaar een tekst via Klasoverzicht → Vakcommentaar.'
+    : $('export-scope').textContent;
   $('excel-scope').textContent = `${$('export-scope').textContent} ${$('show-categories').checked ? 'Met' : 'Zonder'} subcategorieën.`;
   $('export-dialog').showModal();
+};
+$('export-comments').onclick = () => {
+  try {
+    download(`${exam().name}-${classLabel()}-vakcommentaar.xlsx`, commentWorkbook(exam(), students),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  } catch (error) { notice(error.message, true); }
 };
 $('excel').onclick = () => {
   try {
@@ -696,9 +706,10 @@ $('excel').onclick = () => {
   } catch (error) { notice(error.message, true); }
 };
 $('backup-setup').onclick = () => {
-  const { id, name, categories, sections } = exam();
+  const { id, name, categories, sections, comments } = exam();
   const setup = {
     id, name, categories, scores: {},
+    comments: comments && { templates: comments.templates, defaultId: comments.defaultId, choices: {} },
     sections: sections.map(({ id, name, abbreviation, date, maxScore, categoryMaxima, questions }) => ({
       id, name, abbreviation, date, maxScore, categoryMaxima,
       questions: questions.map(({ id, max, category }) => ({ id, max, category }))
@@ -723,9 +734,10 @@ $('import').onchange = event => run(async () => {
     if (imported.comments) imported.comments.choices = {};
   }
   db.exams.push(imported); db.selected = imported.id; history = []; questionIndex = 0; persist(); render();
-  if (data.setupOnly) notice('Examenopbouw als apart examen geïmporteerd, zonder scores.');
+  const setupLabel = imported.comments?.templates.length ? 'Examenopbouw en vakcommentaar' : 'Examenopbouw';
+  if (data.setupOnly) notice(`${setupLabel} als apart examen geïmporteerd, zonder scores.`);
   else if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');
-  else notice('Vragen als apart examen geïmporteerd. Scores van een andere klas of rapport zijn niet overgenomen.', 'warning');
+  else notice(`${setupLabel} als apart examen geïmporteerd. Scores en keuzes per leerling zijn niet overgenomen.`, 'warning');
 });
 $('shortcuts').innerHTML = Object.entries(KEY_SCORES).map(([key, value]) => `<span class="shortcut"><kbd>${key}</kbd>${fmt(value)}</span>`).join('');
 $('shortcuts').insertAdjacentHTML('beforeend', '<span class="shortcut"><kbd>x</kbd>Volgende leerling</span>');

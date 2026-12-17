@@ -111,6 +111,10 @@ export function commentFields(exam) {
   return fields;
 }
 
+export function selectedComment(data, studentId) {
+  if (!data) return;
+  return data.templates.find(t => t.id === data.choices[studentId]) ?? data.templates.find(t => t.id === data.defaultId);
+}
 export function previewComment(exam, student, template) {
   const fields = new Map(template.fields.map(field => [field.token, field]));
   let incomplete = false;
