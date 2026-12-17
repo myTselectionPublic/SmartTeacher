@@ -1,5 +1,6 @@
 import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
+import { classWorkbook } from './excel.js';
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
 if (session) {
@@ -268,11 +269,11 @@ const classResize = new ResizeObserver(() => {
 classResize.observe(classTable);
 classResize.observe(classContainer);
 $('show-categories').onchange = renderClassOverview;
-function renderClassOverview() {
+function classOverviewData() {
   const e = exam();
   const detailed = $('show-categories').checked;
   const groups = e.sections.map(section => ({
-    section, categories: detailed ? [...new Set(section.questions.map(q => q.category))] : []
+    section, label: sectionLabel(section), categories: detailed ? [...new Set(section.questions.map(q => q.category))] : []
   }));
   const columns = groups.flatMap(({ section, categories }) => [
     ...categories.map(name => ({ name, score: id => categoryTotals(e, id, name, section) })),
@@ -290,10 +291,15 @@ function renderClassOverview() {
     classes.get(id).push(row);
   }
   const stats = columns.map((_, i) => classStats(rows.map(row => row.scores[i])));
+  const context = `${classLabel()} · ${e.name} · ${students.length} leerlingen`;
+  return { detailed, groups, columns, rows, classes, stats, context, grouped: $('class').value === 'all' };
+}
+function renderClassOverview() {
+  const { detailed, groups, columns, rows, classes, stats, context, grouped } = classOverviewData();
   const cell = t => !t.answered ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
     `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
-  $('class-context').textContent = `${classLabel()} · ${e.name} · ${students.length} leerlingen`;
+  $('class-context').textContent = context;
   $('class-results').innerHTML = `
     <colgroup></colgroup>${groups.map(({ categories }) => `<colgroup span="${categories.length + 1}"></colgroup>`).join('')}<colgroup></colgroup>
     <thead><tr><th rowspan="${detailed ? 2 : 1}" scope="col">Leerling</th>
@@ -303,7 +309,7 @@ function renderClassOverview() {
       ${(detailed ? columns.slice(0, -1) : columns).map(({ name, subtotal }, i) =>
         `<th scope="col" class="${subtotal ? 'subtotal' : ''}">${escape(name)}<small>/ ${fmt(rows[0].scores[i].max)}</small></th>`).join('')}</tr></thead>
     ${[...classes.values()].map(group => `<tbody>
-      ${$('class').value === 'all' ? `<tr><th scope="rowgroup" colspan="${columns.length + 1}"><span>${escape(group[0].student.className)}</span></th></tr>` : ''}
+      ${grouped ? `<tr><th scope="rowgroup" colspan="${columns.length + 1}"><span>${escape(group[0].student.className)}</span></th></tr>` : ''}
       ${group.map(row => `<tr><th scope="row">${escape(row.student.name)}</th>${row.scores.map((t, i) =>
         `<td class="${columns[i].subtotal ? 'subtotal' : ''}">${cell(t)}</td>`).join('')}</tr>`).join('')}
     </tbody>`).join('')}
@@ -674,7 +680,15 @@ $('exam-form').onsubmit = event => {
 $('export').onclick = () => {
   $('export-name').textContent = exam().name;
   $('export-scope').textContent = $('class').value === 'all' ? 'Alle klassen in de groep.' : `Alleen klas ${classLabel()}.`;
+  $('excel').disabled = !students.length;
+  $('excel-scope').textContent = `${$('export-scope').textContent} ${$('show-categories').checked ? 'Met' : 'Zonder'} subcategorieën.`;
   $('export-dialog').showModal();
+};
+$('excel').onclick = () => {
+  try {
+    download(`${exam().name}-${classLabel()}-klasoverzicht.xlsx`, classWorkbook(classOverviewData()),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  } catch (error) { notice(error.message, true); }
 };
 $('backup-setup').onclick = () => {
   const { id, name, categories, sections } = exam();

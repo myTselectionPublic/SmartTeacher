@@ -303,7 +303,23 @@ try {
   assert.deepEqual(graded[5], ['0,25', '0,5', '0', '0', '0', '0', '0', '1']);
   assert.deepEqual(graded[6], graded[5]);
   assert.deepEqual(graded[7], ['2 / 5', '2 / 5', ...Array(6).fill('1 / 5')]);
+  await scaled.evaluate(() => {
+    HTMLAnchorElement.prototype.click = function () {
+      window.xlsx = fetch(this.href).then(response => response.arrayBuffer());
+    };
+  });
+  async function checkExcel(layout) {
+    await scaled.click('#export');
+    await scaled.click('#excel');
+    const bytes = Buffer.from(await scaled.evaluate(async () => Array.from(new Uint8Array(await window.xlsx))));
+    assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+    assert.equal(bytes.includes('Taal hernoemd'), layout === 'detailed');
+    assert.ok(bytes.includes('AVERAGE(') && bytes.includes('MEDIAN('));
+    if (process.env.XLSX_CHECK_DIR) await fs.writeFile(path.join(process.env.XLSX_CHECK_DIR, layout + '.xlsx'), bytes);
+  }
+  await checkExcel('detailed');
   await scaled.click('#show-categories');
+  await checkExcel('compact');
   assert.deepEqual(await scaled.$$eval('#class-results thead th', cells => cells.map(th => th.textContent)),
     ['Leerling', 'Taal/ 10', 'Lectuur/ 20', 'Cultuur/ 12', 'Totaal/ 42']);
   assert.deepEqual(await results(), graded.map(row => [row[1], row[4], row[6], row[7]]));
