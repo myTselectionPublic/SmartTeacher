@@ -63,6 +63,16 @@ try {
   await page.click('#next');
   assert.equal(await alerts(), 2);
   assert.match(await page.$eval('#notice.warning', el => el.textContent), /laatste leerling/);
+  await page.click('[data-question="11"]');
+  await page.keyboard.press('n');
+  assert.equal(await alerts(), 3);
+  await page.keyboard.type('1,5');
+  assert.equal(await alerts(), 3);
+  await page.keyboard.press('Enter');
+  assert.equal(await alerts(), 4);
+  assert.match(await page.$eval('#notice', el => el.textContent), /Laatste vraag ingevuld/);
+  await page.keyboard.press('Backspace');
+  await page.click('[data-question="0"]');
   assert.equal(await page.$eval('.student.active', el => el.dataset.student), 'demo-4');
   assert.equal(await page.$('.summary input'), null);
   await page.evaluate(() => document.body.dispatchEvent(
@@ -149,11 +159,25 @@ try {
     URL.createObjectURL = blob => { window.testDownload = blob; return original(blob); };
     HTMLAnchorElement.prototype.click = () => {};
   });
-  await page.click('#csv');
+  await page.click('#export');
+  assert.match(await page.$eval('#export-scope', el => el.textContent), /Alle klassen/);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.testDownload), undefined);
+  const exportFile = async selector => {
+    await page.click('#export');
+    await page.click(selector);
+    assert.equal(await page.$eval('#export-dialog', el => el.open), false);
+  };
+  await exportFile('#csv');
   const csv = await page.evaluate(() => window.testDownload.text());
   assert.ok(csv.includes('"11"')); assert.ok(csv.includes('"Onvolledig"'));
-  await page.click('#backup');
+  await exportFile('#backup-setup');
+  const setup = await page.evaluate(() => window.testDownload.text());
+  assert.ok(!setup.includes('demo-') && !setup.includes('contextKey'));
+  await exportFile('#backup');
   const backup = await page.evaluate(() => window.testDownload.text());
+  assert.ok(Object.keys(JSON.parse(backup).exam.scores).length > 0);
+  assert.deepEqual(JSON.parse(setup).exam, { ...JSON.parse(backup).exam, scores: {} });
   assert.ok(!backup.includes('"label"'));
   assert.ok(JSON.parse(backup).exam.categories.includes('Vertaling A'));
   assert.equal(JSON.parse(backup).exam.name, 'Examen Latijn · december');
@@ -172,7 +196,16 @@ try {
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('niet overgenomen'));
   await page.waitForSelector('#notice.warning [role=alert]');
   assert.match(await page.$eval('#total', el => el.textContent), /^0 \/ 34,5/);
+  await page.evaluate(content => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([content], 'examenopbouw.json', { type: 'application/json' }));
+    const input = document.querySelector('#import'); input.files = transfer.files; input.dispatchEvent(new Event('change'));
+  }, setup);
+  await page.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('zonder scores'));
+  assert.match(await page.$eval('#progress-label', el => el.textContent), /^0 van 12/);
+  assert.match(await page.$eval('#total', el => el.textContent), /^0 \/ 34,5/);
   await page.select('#exam-select', JSON.parse(backup).exam.id);
+  assert.match(await page.$eval('#total', el => el.textContent), /^11 \/ 34,5/);
   await page.setViewport({ width: 1024, height: 900 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.setViewport({ width: 1440, height: 1100 });
@@ -209,7 +242,14 @@ try {
   const categoryTop = () => scaled.$eval('#categories', el => el.getBoundingClientRect().top);
   const initialTop = await categoryTop();
   await scaled.click('#add-section');
+  const visibleHints = () => scaled.$$eval('#categories kbd, .quick-hint', els =>
+    els.filter(el => el.getClientRects().length).map(el => el.id || el.textContent));
+  assert.deepEqual(await visibleHints(), []);
+  await scaled.hover('[data-quick="3"]');
+  assert.equal(await scaled.$eval('#quick-tip-3', el => el.offsetHeight > 0), true);
   await scaled.click('[data-quick="3"]');
+  assert.equal(await scaled.$eval('#quick-tip-3', el => el.offsetHeight), 0);
+  assert.deepEqual(await visibleHints(), ['A', 'Z', 'E', 'hint-3']);
   await scaled.keyboard.type('nhajz');
   await scaled.keyboard.type('kelamz');
   await scaled.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
@@ -219,11 +259,20 @@ try {
     rows.map(row => [row.querySelector('input').valueAsNumber, row.querySelector('select').value])),
     [[0.5, 'Taal hernoemd'], [1, 'Cultuur'], [1.5, 'Lectuur'], [2, 'Taal hernoemd'], [2.5, 'Cultuur'], [3, 'Lectuur']]);
   await scaled.keyboard.press('Escape');
+  assert.deepEqual(await visibleHints(), []);
+  await scaled.click('[data-quick="3"]');
+  await scaled.focus('#edit-name');
+  assert.deepEqual(await visibleHints(), []);
+  await scaled.$eval('#edit-name', el => el.blur());
   assert.equal(await scaled.$eval('#editor', el => el.open), true);
   await scaled.keyboard.type('ha');
   assert.equal(await scaled.$$eval('.edit-section:last-child .edit-question', rows => rows.length), 6);
   await scaled.click('#cancel-editor');
   await scaled.click('#edit-exam');
+  await scaled.type('.dialog-heading h2 #edit-name', ' tijdelijk');
+  await scaled.click('#cancel-editor');
+  await scaled.click('#edit-exam');
+  assert.equal(await scaled.$eval('#edit-name', el => el.value), 'Examen Latijn · december');
   await scaled.select('select[data-section="1"][data-q="3"]', 'Taal hernoemd');
   await scaled.click('#exam-form button[type="submit"]');
   await scaled.type('#search', 'Emma');
@@ -285,7 +334,8 @@ try {
         if (params[3].join(',') !== '3,2' || params[0][0] !== '4') throw new Error('Wrong init arguments');
         result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1' }] };
       } else if (method === 'getEvaluations') {
-        if (params[0] !== '5' || params[1] !== 42) throw new Error('Wrong evaluation arguments'); result = { head: [] };
+        if (params[0] !== '5' || params[1] !== 42) throw new Error('Wrong evaluation arguments');
+        result = { head: [{ evaltype: 1, title: 'Woordenschat', abbreviation: 'WS', max: 3 }] };
       } else throw new Error('Unexpected RPC');
       return { ok: true, result, origin: 'https://test.smartschool.be' };
     } }, storage: { local: { get: async key => ({ [key]: structuredClone(saved[key]) }), set: async obj => {
@@ -298,8 +348,13 @@ try {
   assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
   assert.equal(await connected.evaluate(() => localStorage.getItem('mock-group-storage')), null);
   await connected.click('#new-exam');
+  assert.equal(await connected.$eval('[data-field="abbreviation"]', el => el.value), 'WS');
+  await connected.focus('[data-field="abbreviation"]');
+  await connected.keyboard.press('End');
+  await connected.keyboard.type('1');
+  assert.match(await connected.$eval('.edit-section summary', el => el.textContent), /Woordenschat \(WS1\)/);
   await connected.click('#exam-form button[type="submit"]');
-  assert.deepEqual(await connected.$$eval('#class option', els => els.map(el => el.textContent)), ['All', 'A', 'B']);
+  assert.deepEqual(await connected.$$eval('#class option', els => els.map(el => el.textContent)), ['Alle', 'A', 'B']);
   assert.equal(await connected.$eval('#class', el => el.value), 'all');
   assert.equal(await connected.$$eval('#course option', els => els.length), 1);
   assert.equal(await connected.$$eval('.student', els => els.length), 2);
@@ -315,6 +370,9 @@ try {
   await connected.select('#class', '2');
   assert.equal(await connected.$$eval('.student', els => els.length), 1);
   assert.equal(await connected.$('.student-class'), null);
+  await connected.click('#export');
+  assert.equal(await connected.$eval('#export-scope', el => el.textContent), 'Alleen klas B.');
+  await connected.click('#export-dialog [aria-label="Sluiten"]');
   await connected.waitForFunction(() => document.querySelector('#student-name').textContent === 'Student B');
   assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
   await connected.keyboard.press('l');
@@ -326,7 +384,9 @@ try {
   await connected.waitForFunction(() => document.querySelector('#student-name').textContent === 'Student A');
   assert.match(await connected.$eval('#total', el => el.textContent), /^1 \/ 3/);
   await connected.reload(); await connected.waitForSelector('.question.active');
+  assert.match(await connected.$eval('.section-head', el => el.textContent), /Woordenschat \(WS1\)/);
   await connected.click('#show-class');
+  assert.equal(await connected.$eval('#class-results th[scope="colgroup"]', el => el.textContent), 'Woordenschat (WS1)');
   assert.deepEqual(await connected.$$eval('#class-results tbody', groups => groups.map(group =>
     [group.querySelector('[scope="rowgroup"]').textContent, group.querySelector('[scope="row"]').textContent, group.querySelector('td').textContent])),
     [['A', 'Student A', '1'], ['B', 'Student B', '2']]);

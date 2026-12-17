@@ -15,7 +15,7 @@
       <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
       <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Voortgang wordt op deze computer opgeslagen.</p></aside>
     <main>
-      <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><button id="delete-exam" class="remove" disabled>Examen verwijderen</button><div class="spacer"></div><button id="backup" disabled>Back-up</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label><button id="csv" disabled>Exporteer CSV</button></div>
+      <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><button id="delete-exam" class="remove" disabled>Examen verwijderen</button><div class="spacer"></div><button id="export" aria-haspopup="dialog" aria-controls="export-dialog" disabled>Export</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label></div>
       <div id="no-exams" class="empty" hidden><h1>Nog geen examens</h1><p>Kies + Nieuw examen of importeer een back-up.</p></div>
       <section id="class-overview" aria-labelledby="class-title" hidden>
         <div class="class-heading">
@@ -34,12 +34,36 @@
     </main>
   </div>
   <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">Getal + Enter · Esc annuleren · ← → vraag · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
+  <dialog id="export-dialog" aria-labelledby="export-title" aria-describedby="export-name">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2 id="export-title">Export</h2>
+        <button aria-label="Sluiten" autofocus>✕</button>
+      </div>
+      <p id="export-name"></p>
+      <button id="backup-setup" class="export-option">
+        <strong>Alleen examenopbouw</strong><span>JSON</span>
+        <small>Vragen, onderdelen, categorieën, datums en maxima zonder leerlinggegevens. Importeer dit bestand om het examen opnieuw te gebruiken.</small>
+      </button>
+      <button id="backup" class="export-option">
+        <strong>Volledige back-up</strong><span>JSON</span>
+        <small>Examenopbouw en scores van alle klassen in de groep. Importeer de back-up in dezelfde groep, hetzelfde vak en dezelfde rapportperiode om de scores te herstellen.</small>
+      </button>
+      <button id="csv" class="export-option">
+        <strong>Resultaten per leerling</strong><span>CSV</span>
+        <small>Open in Excel om namen, scores per vraag, onderdeel en categorie, totalen en voortgang te bekijken. <b id="export-scope"></b></small>
+      </button>
+    </form>
+  </dialog>
   <dialog id="editor"><form id="exam-form">
     <div class="editor-header">
-      <div class="dialog-heading"><h2>Vragen instellen</h2><button type="button" id="close-editor" aria-label="Sluiten">✕</button></div>
+      <div class="dialog-heading">
+        <h2><input id="edit-name" aria-label="Naam van het examen" placeholder="Examennaam" required><span>Vragen instellen</span></h2>
+        <button type="button" id="close-editor" aria-label="Sluiten">✕</button>
+      </div>
       <div id="categories" role="group" aria-label="Categorieën en sneltoetsen"></div>
     </div>
-    <div class="dialog-body"><label>Naam van het examen<input id="edit-name" required></label><div class="category-editor">
+    <div class="dialog-body"><div class="category-editor">
       <h2>Categorieën beheren</h2>
       <div class="category-entry"><input id="category-name" placeholder="Nieuwe categorie" aria-label="Categorienaam"><button type="button" id="add-category">Toevoegen</button></div>
       <p id="category-error" role="alert"></p>

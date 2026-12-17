@@ -106,6 +106,7 @@ export function validateExam(exam) {
   for (const section of exam.sections) {
     if (!section || typeof section.id !== 'string' || ids.has(section.id) || typeof section.name !== 'string' || !section.name.trim() || !Array.isArray(section.questions)) throw new Error('Ongeldig onderdeel.');
     ids.add(section.id);
+    if (section.abbreviation !== undefined && typeof section.abbreviation !== 'string') throw new Error('Controleer de afkorting van het onderdeel.');
     validateMaximum(section.maxScore);
     if (section.maxScore !== undefined && !section.questions.length) throw new Error('Voeg vragen toe voordat je een onderdeelmaximum instelt.');
     if (section.categoryMaxima !== undefined) {

@@ -20,7 +20,7 @@ let db = { exams: [], selected: null }, contextKey, studentId, questionIndex = 0
 const exam = () => db.exams.find(e => e.id === db.selected);
 const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const selectedReport = () => reports.find(r => r.id === $('report').value);
-const allClasses = { id: 'all', name: 'All' };
+const allClasses = { id: 'all', name: 'Alle' };
 let roster = [], courseClasses = [], legacyKeys = [];
 const classOrder = new Intl.Collator('nl-BE', { numeric: true, sensitivity: 'base' });
 const directionOptions = () => options.filter(o => `${o.modelID}:${o.groupID}` === $('direction').value);
@@ -59,8 +59,7 @@ function refreshDisabled() {
   $('connect').disabled = busy;
   $('new-exam').disabled = busy || !contextKey;
   $('show-class').hidden = !exam() || !students.length;
-  $('backup').title = 'Back-up van het examen met scores van alle klassen in deze groep';
-  for (const id of ['edit-exam', 'delete-exam', 'backup', 'csv', 'exam-select']) $(id).disabled = busy || !exam();
+  for (const id of ['edit-exam', 'delete-exam', 'export', 'exam-select']) $(id).disabled = busy || !exam();
   $('import').disabled = busy || !contextKey;
 }
 async function run(fn) {
@@ -232,7 +231,10 @@ async function loadReport() {
 }
 function makeExam() {
   const e = newExam();
-  if (evaluations.length) e.sections = evaluations.map(v => ({ id: uid(), name: plainText(v.title), questions: [{ id: uid(), max: Math.min(3, Number(v.max) || 3), category: 'Taal' }] }));
+  if (evaluations.length) e.sections = evaluations.map(v => ({
+    id: uid(), name: plainText(v.title), abbreviation: plainText(v.abbreviation ?? v.abbr ?? v.shortname ?? ''),
+    questions: [{ id: uid(), max: Math.min(3, Number(v.max) || 3), category: 'Taal' }]
+  }));
   return e;
 }
 let viewingClass = false;
@@ -274,7 +276,7 @@ function renderClassOverview() {
   }));
   const columns = groups.flatMap(({ section, categories }) => [
     ...categories.map(name => ({ name, score: id => categoryTotals(e, id, name, section) })),
-    { name: detailed ? 'Subtotaal' : section.name, score: id => sectionTotals(e, id, section), subtotal: detailed }
+    { name: detailed ? 'Subtotaal' : sectionLabel(section), score: id => sectionTotals(e, id, section), subtotal: detailed }
   ]);
   columns.push({ name: 'Totaal', score: id => examTotals(e, id) });
   const rows = students.map(student => ({
@@ -296,7 +298,7 @@ function renderClassOverview() {
     <colgroup></colgroup>${groups.map(({ categories }) => `<colgroup span="${categories.length + 1}"></colgroup>`).join('')}<colgroup></colgroup>
     <thead><tr><th rowspan="${detailed ? 2 : 1}" scope="col">Leerling</th>
       ${detailed ? groups.map(({ section, categories }) =>
-        `<th scope="colgroup" colspan="${categories.length + 1}">${escape(section.name)}</th>`).join('') +
+        `<th scope="colgroup" colspan="${categories.length + 1}">${escape(sectionLabel(section))}</th>`).join('') +
         `<th rowspan="2" scope="col">Totaal<small>/ ${fmt(rows[0].scores.at(-1).max)}</small></th></tr><tr>` : ''}
       ${(detailed ? columns.slice(0, -1) : columns).map(({ name, subtotal }, i) =>
         `<th scope="col" class="${subtotal ? 'subtotal' : ''}">${escape(name)}<small>/ ${fmt(rows[0].scores[i].max)}</small></th>`).join('')}</tr></thead>
@@ -355,7 +357,7 @@ function render() {
   $('questions').innerHTML = e.sections.map(s => {
     const subtotal = sectionTotals(e, studentId, s);
     const date = s.date ? `<small class="section-date">${escape(s.date.split('-').reverse().join('/'))}</small>` : '';
-    return `<section class="section"><div class="section-head"><span>${escape(s.name)}${date}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map((q, qi) => {
+    return `<section class="section"><div class="section-head"><span>${escape(sectionLabel(s))}${date}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map((q, qi) => {
       const i = index++, value = e.scores[studentId]?.[q.id];
       return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(qi + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category)}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
     }).join('')}</section>`;
@@ -370,14 +372,17 @@ function summaryRow(name, t) { return `<div class="summary-row"><span>${escape(n
 let alertAudio;
 function soundAlert(message, warning = false) {
   notice(message, warning ? 'warning' : true);
+  playChime(660, 440);
+}
+function playChime(first, second) {
   try {
     alertAudio ??= new AudioContext();
     if (alertAudio.state === 'suspended') alertAudio.resume().catch(() => {});
     const start = alertAudio.currentTime;
     const tone = alertAudio.createOscillator();
     const volume = alertAudio.createGain();
-    tone.frequency.setValueAtTime(660, start);
-    tone.frequency.setValueAtTime(440, start + 0.12);
+    tone.frequency.setValueAtTime(first, start);
+    tone.frequency.setValueAtTime(second, start + 0.12);
     for (const time of [start, start + 0.12]) {
       volume.gain.setValueAtTime(0, time);
       volume.gain.linearRampToValueAtTime(0.16, time + 0.008);
@@ -401,6 +406,7 @@ function recordScore(value) {
     const number = questionIndex + 1;
     const last = questionIndex === questions(e).length - 1;
     if (!last) questionIndex++;
+    else playChime(660, 880);
     persist(); render();
     notice(last ? 'Laatste vraag ingevuld. Controleer het totaal en ga naar de volgende leerling.' : `Vraag ${number}: ${fmt(value)} punten. Volgende vraag geselecteerd.`);
     scrollQuestion();
@@ -495,11 +501,15 @@ $('category-name').onkeydown = event => {
 const categoryKeys = 'azertyuiop';
 const maxKeys = Object.keys(KEY_SCORES).filter(key => KEY_SCORES[key] > 0);
 const maxLegend = maxKeys.map(key => `<kbd>${key}</kbd>${fmt(KEY_SCORES[key])}`).join(' &nbsp; ');
+function sectionLabel(s) {
+  const name = s.name.trim() || 'Naamloos onderdeel';
+  return s.abbreviation?.trim() ? `${name} (${s.abbreviation.trim()})` : name;
+}
 function sectionSummary(s) {
   const count = s.questions.length;
   const max = s.maxScore ?? s.questions.reduce((sum, q) => sum + q.max, 0);
   const date = s.date ? s.date.split('-').reverse().join('/') + ' · ' : '';
-  return `<strong>${escape(s.name.trim() || 'Naamloos onderdeel')}</strong><span>${escape(date)}${count} ${count === 1 ? 'vraag' : 'vragen'} · ${fmt(max)} punten</span>`;
+  return `<strong>${escape(sectionLabel(s))}</strong><span>${escape(date)}${count} ${count === 1 ? 'vraag' : 'vragen'} · ${fmt(max)} punten</span>`;
 }
 function renderEditor() {
   const closed = new Set([...$('edit-sections').querySelectorAll('details:not([open])')].map(el => el.dataset.id));
@@ -514,7 +524,9 @@ function renderEditor() {
     const categories = [...new Set(s.questions.map(q => q.category))];
     return `<details class="edit-section" data-id="${escape(s.id)}" ${closed.has(s.id) ? '' : 'open'}>
       <summary>${sectionSummary(s)}</summary>
-      <div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label><button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>
+      <div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label>
+        <label>Afkorting<input data-section="${si}" data-field="abbreviation" value="${escape(s.abbreviation)}"></label>
+        <button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>
       <div class="section-settings"><label>Datum<input type="date" data-section="${si}" data-field="date" value="${escape(s.date)}"></label><label>Maximum onderdeel<input type="number" min="0.5" step="0.5" data-section="${si}" data-field="maxScore" value="${escape(s.maxScore)}" placeholder="Som vragen (${fmt(raw)})"></label></div>
       <div class="section-category-settings">${categories.map(c => {
         const sum = s.questions.filter(q => q.category === c).reduce((total, q) => total + q.max, 0);
@@ -525,10 +537,11 @@ function renderEditor() {
       ${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}
       <div class="question-actions">
         <button type="button" data-add-q="${si}">+ Vraag toevoegen</button>
-        <button type="button" data-quick="${si}" aria-pressed="false" aria-describedby="hint-${si}">Snelinvoer</button>
+        <button type="button" data-quick="${si}" aria-pressed="false" aria-describedby="quick-tip-${si}">Snelinvoer</button>
         <div class="quick-hint" id="hint-${si}">Maximum ${maxLegend} &nbsp; → categorie via de letters bovenaan
           <strong role="status"></strong>
         </div>
+        <span role="tooltip" id="quick-tip-${si}">Klik om te starten. Druk eerst op de toets voor het maximum en daarna op de categorieletter. Zo voegt J gevolgd door A een vraag van 1 punt toe aan de eerste categorie. Herhaal voor elke vraag. Druk op Esc om te stoppen.</span>
       </div></details>`;
   }).join('');
 }
@@ -597,6 +610,7 @@ function cleanCategoryMaxima(section) {
 function quickEntry(button, active, maximum) {
   const section = draft.sections[button.dataset.quick];
   button.setAttribute('aria-pressed', String(active));
+  button.setAttribute('aria-describedby', `${active ? 'hint' : 'quick-tip'}-${button.dataset.quick}`);
   button.textContent = active ? 'Stop snelinvoer' : 'Snelinvoer';
   const status = button.parentElement.querySelector('[role="status"]');
   if (maximum === undefined) delete button.dataset.maximum;
@@ -650,9 +664,28 @@ $('edit-sections').onclick = event => {
 $('exam-form').onsubmit = event => {
   event.preventDefault(); draft.name = $('edit-name').value.trim();
   if ($('category-name').value.trim() && !commitCategory()) return;
-  for (const s of draft.sections) s.name = s.name.trim();
+  for (const s of draft.sections) {
+    s.name = s.name.trim();
+    if (s.abbreviation) s.abbreviation = s.abbreviation.trim();
+  }
   try { validateExam(draft); db.exams[db.exams.findIndex(e => e.id === draft.id)] = draft; history = []; questionIndex = 0; persist(); $('editor').close(); render(); notice('Vragen opgeslagen. Selecteer een leerling en begin met nakijken.'); }
   catch (error) { $('editor-error').textContent = error.message; }
+};
+$('export').onclick = () => {
+  $('export-name').textContent = exam().name;
+  $('export-scope').textContent = $('class').value === 'all' ? 'Alle klassen in de groep.' : `Alleen klas ${classLabel()}.`;
+  $('export-dialog').showModal();
+};
+$('backup-setup').onclick = () => {
+  const { id, name, categories, sections } = exam();
+  const setup = {
+    id, name, categories, scores: {},
+    sections: sections.map(({ id, name, abbreviation, date, maxScore, categoryMaxima, questions }) => ({
+      id, name, abbreviation, date, maxScore, categoryMaxima,
+      questions: questions.map(({ id, max, category }) => ({ id, max, category }))
+    }))
+  };
+  download(`${name}-examenopbouw.json`, JSON.stringify({ version: 1, setupOnly: true, exam: setup }, null, 2), 'application/json');
 };
 $('backup').onclick = () => download(`${exam().name}.json`, JSON.stringify({ version: 1, contextKey, exam: exam() }, null, 2), 'application/json');
 $('csv').onclick = () => download(`${exam().name}-${classLabel()}.csv`, csvExport(exam(), students.map(s => ({ ...s, name: studentLabel(s) }))), 'text/csv;charset=utf-8');
@@ -665,10 +698,11 @@ $('import').onchange = event => run(async () => {
   const imported = validateExam(data.exam);
   // Import always makes a separate exam, preserving all existing work.
   imported.id = uid(); imported.name += ' (import)';
-  const sameContext = data.contextKey === contextKey || legacyKeys.includes(data.contextKey);
+  const sameContext = !data.setupOnly && (data.contextKey === contextKey || legacyKeys.includes(data.contextKey));
   if (!sameContext) imported.scores = {};
   db.exams.push(imported); db.selected = imported.id; history = []; questionIndex = 0; persist(); render();
-  if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');
+  if (data.setupOnly) notice('Examenopbouw als apart examen geïmporteerd, zonder scores.');
+  else if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');
   else notice('Vragen als apart examen geïmporteerd. Scores van een andere klas of rapport zijn niet overgenomen.', 'warning');
 });
 $('shortcuts').innerHTML = Object.entries(KEY_SCORES).map(([key, value]) => `<span class="shortcut"><kbd>${key}</kbd>${fmt(value)}</span>`).join('');

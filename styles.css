@@ -7,6 +7,9 @@
 .edit-section summary:focus-visible{outline:2px solid #65a389}
 @media(max-width:600px){.edit-section summary span{display:block;float:none;margin-top:4px}}
 button,.button,select{line-height:18px}
+.edit-section-top{flex-wrap:wrap}
+.edit-section-top label{min-width:130px}
+.edit-section-top label:first-child{flex-grow:2}
 .section-settings,.section-category-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
 .section-settings input,.section-category-settings input{min-width:0}
 .section-date{display:block;font-weight:400;margin-top:5px}
@@ -44,16 +47,32 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 #class-results tbody tr:hover>*{background:#edf4ef}
 #class-results tfoot tr>*{background:#e8f1eb;font-weight:650}
 #class-results tfoot tr:last-child>*{font-size:11px;color:#52685c;font-weight:400;border-bottom:0}
+#export-dialog{max-width:560px;padding:clamp(16px,4vw,28px)}
+#export-dialog .dialog-heading{margin:0}
+#export-name{margin:4px 0 20px;color:#52685c;overflow-wrap:anywhere}
+.export-option{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;width:100%;margin-top:10px;padding:14px;text-align:left}
+.export-option span{border-radius:4px;padding:4px 7px;background:#e8f1eb;color:var(--green);font-size:11px;font-weight:650}
+.export-option small{grid-column:1/-1;color:#52685c;font-size:13px;line-height:1.5}
 #editor{padding:0;overflow:hidden}
 #exam-form{display:flex;flex-direction:column;max-height:calc(90vh - 2px)}
 .editor-header{flex:none;padding:14px 28px;border-bottom:1px solid var(--border)}
-.editor-header .dialog-heading{margin:0}
+.editor-header .dialog-heading{margin:0;gap:12px}
+.editor-header .dialog-heading h2{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+#edit-name{field-sizing:content;width:auto;min-width:0;font:inherit;color:var(--green);padding:3px 5px;margin-left:-5px;border-color:transparent;border-bottom-color:var(--border)}
+#edit-name:hover,#edit-name:focus{border-color:#acc4b7;background:#f5f7f5}
+.editor-header h2 span{white-space:nowrap}
+.editor-header h2 span::before{content:"· ";color:var(--muted)}
+@media(max-width:600px){.editor-header .dialog-heading h2{flex-direction:column;align-items:flex-start;gap:4px}#edit-name{width:100%}.editor-header h2 span{font-size:15px}.editor-header h2 span::before{content:none}}
 .editor-header #categories{max-height:22vh;overflow:auto;padding:3px;margin:6px -3px -3px}
 #categories kbd,.quick-hint kbd{display:inline-block;background:white;border:1px solid #c5dace;border-radius:4px;padding:1px 5px;color:var(--green);font-weight:600}
-.question-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.question-actions{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.question-actions [role="tooltip"]{display:none;position:absolute;bottom:calc(100% + 6px);left:0;z-index:1;width:min(100%,390px);padding:10px 14px;border-radius:7px;background:#24342f;color:white;font-size:13px;line-height:1.5;pointer-events:none}
+[data-quick][aria-pressed="false"]:is(:hover,:focus-visible) ~ [role="tooltip"]{display:block}
 .quick-hint{flex-basis:100%;font-size:12px;line-height:2;color:#43594c}
 .quick-hint kbd{margin-right:3px;line-height:1.5}
 .quick-hint strong{display:block;color:var(--green)}
+#editor:not(:has([data-quick][aria-pressed="true"])) #categories kbd,
+[data-quick][aria-pressed="false"] + .quick-hint{display:none}
 [data-quick][aria-pressed="true"]{background:var(--green);color:white}
 @media(max-height:550px){.editor-header,#editor .dialog-actions{padding:6px 16px}.editor-header .dialog-heading h2{font-size:16px}}
 #editor .dialog-body{min-height:0;overflow-y:auto;padding:28px}
@@ -64,7 +83,7 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 .toast.warning{background:#80520b}
 .toast button{pointer-events:auto;background:transparent;color:inherit;border:0;padding:4px 8px;font-size:19px;line-height:1;border-radius:5px}
 .toast button:hover{background:#ffffff24}
-.category-editor{margin-top:20px;padding:16px;border:1px solid var(--border);border-radius:8px}
+.category-editor{padding:16px;border:1px solid var(--border);border-radius:8px}
 #categories,.category-entry{display:flex;gap:8px;margin-top:12px}
 #categories{flex-wrap:wrap}
 #categories span{display:flex;max-width:100%}
