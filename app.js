@@ -60,7 +60,7 @@ function refreshDisabled() {
   $('new-exam').disabled = busy || !contextKey;
   $('show-class').hidden = !exam() || !students.length;
   $('backup').title = 'Back-up van het examen met scores van alle klassen in deze groep';
-  for (const id of ['edit-exam', 'backup', 'csv', 'exam-select']) $(id).disabled = busy || !exam();
+  for (const id of ['edit-exam', 'delete-exam', 'backup', 'csv', 'exam-select']) $(id).disabled = busy || !exam();
   $('import').disabled = busy || !contextKey;
 }
 async function run(fn) {
@@ -218,8 +218,14 @@ async function loadReport() {
   }
   contextKey = key;
   if (migrate) persist();
-  if (!db.exams.length) { const e = makeExam(); db = { exams: [e], selected: e.id }; persist(); }
-  if (!exam()) db.selected = db.exams[0].id;
+  if (demo && !stored) {
+    const e = newExam();
+    e.name = 'Examen Latijn · december';
+    e.sections = ['Taal', 'Lectuur', 'Cultuur'].map(name => ({ id: uid(), name, questions: Array.from({ length: 4 }, () => ({ id: uid(), max: 3, category: name })) }));
+    db = { exams: [e], selected: e.id };
+    persist();
+  }
+  if (!exam()) db.selected = db.exams[0]?.id ?? null;
   studentId = students[0]?.id; questionIndex = 0;
   render();
   notice(demo ? 'Voorbeeldmodus · fictieve leerlingen. Je wijzigingen blijven apart van je Smartschool-gegevens.' : `${students.length} leerlingen geladen. Scores worden lokaal bewaard. Gebruik CSV voor je totalen; er worden geen punten naar Smartschool geschreven.`);
@@ -314,7 +320,8 @@ function render() {
   const e = exam(), student = students.find(s => s.id === studentId);
   select('exam-select', db.exams.map(e => ({ id: e.id, name: e.name })), db.selected);
   refreshDisabled(); renderStudents();
-  $('empty').hidden = !!e && !!student;
+  $('no-exams').hidden = !contextKey || !!e;
+  $('empty').hidden = !$('no-exams').hidden || (!!e && !!student);
   $('scoring').hidden = viewingClass || !e || !student;
   $('class-overview').hidden = !viewingClass || !e || !student;
   $('show-class').setAttribute('aria-current', viewingClass ? 'page' : 'false');
@@ -519,11 +526,6 @@ async function demoMode() {
   courseClasses = [chosen]; filterRoster();
   $('connection').textContent = 'Voorbeeldmodus';
   await loadReport();
-  if (exam().name === 'Nieuw examen' && questions(exam()).length === 1 && !Object.keys(exam().scores).length) {
-    exam().name = 'Examen Latijn · december';
-    exam().sections = ['Taal', 'Lectuur', 'Cultuur'].map(name => ({ id: uid(), name, questions: Array.from({ length: 4 }, () => ({ id: uid(), max: 3, category: name })) }));
-    persist(); render();
-  }
 }
 
 $('connect').onclick = () => run(connect);
@@ -540,6 +542,20 @@ $('undo').onclick = undo;
 $('exam-select').onchange = () => { db.selected = $('exam-select').value; history = []; questionIndex = 0; persist(); render(); };
 $('new-exam').onclick = () => { const e = makeExam(); db.exams.push(e); db.selected = e.id; history = []; persist(); render(); openEditor(); };
 $('edit-exam').onclick = openEditor;
+$('delete-exam').onclick = () => {
+  const current = exam();
+  if (!current || busy) return;
+  if (!confirm(`Examen “${current.name}” verwijderen?\n\nDit verwijdert het examen en alle bijbehorende scores voor alle klassen in deze groep. Dit kan niet ongedaan worden gemaakt.`)) return;
+  const index = db.exams.indexOf(current);
+  db.exams.splice(index, 1);
+  db.selected = (db.exams[index] ?? db.exams.at(-1))?.id ?? null;
+  if (!db.selected) viewingClass = false;
+  history = [];
+  questionIndex = 0;
+  persist();
+  render();
+  notice(`Examen “${current.name}” verwijderd.`);
+};
 for (const id of ['close-editor', 'cancel-editor']) $(id).onclick = () => $('editor').close();
 $('add-section').onclick = () => { draft.sections.push({ id: uid(), name: 'Nieuw onderdeel', questions: [] }); renderEditor(); };
 $('edit-sections').addEventListener('invalid', event => {

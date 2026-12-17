@@ -266,7 +266,11 @@ try {
     } } } };
   });
   connected.on('pageerror', e => errors.push(e.message));
-  await connected.goto(`${base}?source=123`); await connected.waitForSelector('.question.active');
+  await connected.goto(`${base}?source=123`); await connected.waitForSelector('#no-exams:not([hidden])');
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
+  assert.equal(await connected.evaluate(() => localStorage.getItem('mock-group-storage')), null);
+  await connected.click('#new-exam');
+  await connected.click('#exam-form button[type="submit"]');
   assert.deepEqual(await connected.$$eval('#class option', els => els.map(el => el.textContent)), ['All', 'A', 'B']);
   assert.equal(await connected.$eval('#class', el => el.value), 'all');
   assert.equal(await connected.$$eval('#course option', els => els.length), 1);
@@ -303,7 +307,8 @@ try {
   await connected.click('[data-student="pupil_2_2"]');
   await connected.select('#report', 'report:6');
   await connected.waitForFunction(() => document.querySelector('#report').disabled === false);
-  assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
+  assert.equal(await connected.$eval('#no-exams', el => el.hidden), false);
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
   // Simulate two older class-specific stores with independent scores and identical exam names.
   await connected.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('mock-group-storage'));
@@ -326,6 +331,29 @@ try {
   assert.equal(await connected.$eval('#total', el => el.textContent), '2 / 3');
   await connected.reload(); await connected.waitForSelector('.question.active');
   assert.equal(await connected.$$eval('#exam-select option', els => els.length), 2);
+  await connected.select('#class', '2');
+  const deleteExam = async accept => {
+    const prompt = new Promise(resolve => connected.once('dialog', async dialog => {
+      const message = dialog.message();
+      if (accept) await dialog.accept(); else await dialog.dismiss();
+      resolve(message);
+    }));
+    await connected.click('#delete-exam');
+    return prompt;
+  };
+  assert.match(await deleteExam(false), /Groepsexamen \(B\).*alle klassen/s);
+  assert.equal(await connected.$eval('#total', el => el.textContent), '2 / 3');
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 2);
+  await deleteExam(true);
+  await connected.reload(); await connected.waitForSelector('.question.active');
+  assert.deepEqual(await connected.$$eval('#exam-select option', els => els.map(el => el.textContent)), ['Groepsexamen (A)']);
+  assert.equal(await connected.$eval('#total', el => el.textContent), '1 / 3');
+  await connected.click('#show-class');
+  await deleteExam(true);
+  await connected.reload(); await connected.waitForSelector('#no-exams:not([hidden])', { timeout: 5000 });
+  assert.equal(await connected.$eval('#delete-exam', el => el.disabled), true);
+  await connected.click('#new-exam');
+  await connected.waitForSelector('#editor[open]');
   assert.deepEqual(errors, []);
   console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, keyboard clearing, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

@@ -69,9 +69,10 @@ try {
   const workspace = await browser.newPage();
   await workspace.goto(appUrl.replace('demo=1', 'source=' + schoolId));
   async function checkRoster() {
-    await workspace.waitForFunction(() => document.querySelector('#notice.error') || document.querySelector('#student-name').textContent, { timeout: 5000 });
+    await workspace.waitForFunction(() => document.querySelector('#notice.error') || !document.querySelector('#no-exams').hidden, { timeout: 5000 });
     assert.equal(await workspace.$eval('#connection', el => el.textContent), 'ruusbroec.smartschool.be · verbonden');
-    assert.equal(await workspace.$eval('#student-name', el => el.textContent), 'Testleerling');
+    assert.equal(await workspace.$eval('#students strong', el => el.textContent), 'Testleerling');
+    assert.equal(await workspace.$$eval('#exam-select option', els => els.length), 0);
   }
   await checkRoster();
   await workspace.goto(appUrl.replace('demo=1', 'source=99999999'));

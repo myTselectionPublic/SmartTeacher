@@ -15,7 +15,8 @@
       <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
       <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Voortgang wordt op deze computer opgeslagen.</p></aside>
     <main>
-      <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><div class="spacer"></div><button id="backup" disabled>Back-up</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label><button id="csv" disabled>Exporteer CSV</button></div>
+      <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><button id="delete-exam" class="remove" disabled>Examen verwijderen</button><div class="spacer"></div><button id="backup" disabled>Back-up</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label><button id="csv" disabled>Exporteer CSV</button></div>
+      <div id="no-exams" class="empty" hidden><h1>Nog geen examens</h1><p>Kies + Nieuw examen of importeer een back-up.</p></div>
       <section id="class-overview" aria-labelledby="class-title" hidden>
         <div class="class-heading">
           <div><h1 id="class-title" tabindex="-1">Klasoverzicht</h1><div id="class-context"></div></div>
