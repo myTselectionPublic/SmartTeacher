@@ -1,0 +1,98 @@
+export const KEY_SCORES = Object.freeze({ h: 0.5, j: 1, k: 1.5, l: 2, m: 2.5, 'ù': 3, n: 0 });
+export const uid = () => crypto.randomUUID();
+export const fmt = value => Number(value).toLocaleString('nl-BE', { maximumFractionDigits: 4 });
+export function plainText(html) {
+  if (typeof DOMParser !== 'undefined') return new DOMParser().parseFromString(String(html), 'text/html').body.textContent.trim();
+  return String(html).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&#187;/g, '»').replace(/&amp;/g, '&').trim();
+}
+export function navigationOptions(result) {
+  const options = new Map();
+  function walk(nodes, parents = []) {
+    for (const node of nodes ?? []) {
+      const path = [...parents, plainText(node.raw ?? node.content ?? '')];
+      for (const entry of node.data ?? []) {
+        const d = entry.data;
+        if (!d?.classID || !d.courseID || !d.groupID || !d.modelID || !d.ownerID) continue;
+        const key = [d.modelID, d.groupID, d.classID, d.courseID, d.ownerID].join(':');
+        const labels = node.crum?.path ? plainText(node.crum.path).split('»') : path;
+        const item = { key, ...d, year: labels[0], direction: labels[1] ?? labels[0], className: labels[2] ?? labels.at(-1), course: plainText(entry.coursename ?? entry.content ?? '') };
+        // Prefer a class leaf to the duplicate course links on its parent group.
+        if (!options.has(key) || labels.length >= 3) options.set(key, item);
+      }
+      walk(node.children, path);
+    }
+  }
+  walk(result?.navigation);
+  return [...options.values()];
+}
+export function studentsFromInit(result, classID) {
+  const table = result?.left_0;
+  if (!table?.stream) throw new Error('Smartschool gaf geen herkenbare leerlingenlijst terug.');
+  const rows = new Map(table.stream.filter(cell => String(cell.r).startsWith('pupil_')).map(cell => [String(cell.r), cell]));
+  return (table.rowHeader?.sort ?? [...rows.keys()]).filter(id => rows.has(id) && String(id).split('_')[2] === String(classID))
+    .map(id => ({ id: String(id), name: plainText(rows.get(id).v) }));
+}
+export function reportOptions(result) {
+  return [
+    ...(result.periods ?? []).map(p => ({ id: `period:${p.id}`, rpcId: String(p.id), kind: 'period', name: `${p.fullname || p.name} · ${p.name} (periode)` })),
+    ...(result.reports ?? []).map(p => ({ id: `report:${p.id}`, rpcId: String(p.id), kind: 'report', name: `${p.fullname || p.name} · ${p.name} (rapport)` }))
+  ];
+}
+export function questions(exam) { return exam.sections.flatMap(section => section.questions.map(q => ({ ...q, sectionId: section.id, sectionName: section.name }))); }
+export function newExam() {
+  return { id: uid(), name: 'Nieuw examen', categories: ['Taal', 'Cultuur', 'Lectuur'], sections: [{ id: uid(), name: 'Taal', questions: [{ id: uid(), max: 3, category: 'Taal' }] }], scores: {} };
+}
+export function totals(exam, studentId, filter = () => true) {
+  const list = questions(exam).filter(filter), scores = exam.scores[studentId] ?? {};
+  return list.reduce((t, q) => {
+    t.max += q.max;
+    if (Object.hasOwn(scores, q.id)) { t.scored += scores[q.id]; t.answered++; }
+    return t;
+  }, { scored: 0, max: 0, answered: 0, count: list.length });
+}
+export function setScore(exam, studentId, questionId, value) {
+  const q = questions(exam).find(q => q.id === questionId);
+  if (!q) throw new Error('Selecteer eerst een vraag.');
+  if (!Number.isFinite(value) || value < 0 || value > q.max) throw new Error(`Voer een score tussen 0 en ${fmt(q.max)} in.`);
+  exam.scores[studentId] ??= {};
+  exam.scores[studentId][questionId] = value;
+}
+export function validateExam(exam) {
+  if (!exam || typeof exam.name !== 'string' || !exam.name.trim() || !Array.isArray(exam.sections) || !exam.sections.length || !exam.scores || typeof exam.scores !== 'object' || Array.isArray(exam.scores)) throw new Error('Ongeldig examenbestand.');
+  // Legacy backups stored category names on individual questions only.
+  const legacy = exam.categories === undefined;
+  const categories = legacy ? [] : exam.categories;
+  if (!Array.isArray(categories) || categories.some(c => typeof c !== 'string' || !c.trim()) || new Set(categories).size !== categories.length) throw new Error('Controleer de categorienamen.');
+  const ids = new Set(), qs = new Map();
+  for (const section of exam.sections) {
+    if (!section || typeof section.id !== 'string' || ids.has(section.id) || typeof section.name !== 'string' || !section.name.trim() || !Array.isArray(section.questions)) throw new Error('Ongeldig onderdeel.');
+    ids.add(section.id);
+    for (const q of section.questions) {
+      if (!q || typeof q.id !== 'string' || ids.has(q.id) || typeof q.category !== 'string' || !q.category.trim() || !Number.isFinite(q.max) || q.max <= 0) throw new Error('Elke vraag heeft een unieke code, categorie en positief maximum nodig.');
+      if (legacy && !categories.includes(q.category)) categories.push(q.category);
+      if (!categories.includes(q.category)) throw new Error('Kies voor elke vraag een categorie uit dit examen.');
+      delete q.label;
+      ids.add(q.id); qs.set(q.id, q);
+    }
+  }
+  if (!qs.size) throw new Error('Voeg minstens één vraag toe.');
+  for (const scores of Object.values(exam.scores)) {
+    if (!scores || typeof scores !== 'object' || Array.isArray(scores)) throw new Error('Ongeldige scores.');
+    for (const [id, value] of Object.entries(scores)) if (!qs.has(id) || !Number.isFinite(value) || value < 0 || value > qs.get(id).max) throw new Error('Een bestaande score past niet binnen het nieuwe vraagmaximum.');
+  }
+  exam.categories = categories;
+  return exam;
+}
+export function csvExport(exam, students) {
+  const qs = questions(exam), categories = [...new Set(qs.map(q => q.category))];
+  const row = cells => cells.map(v => `"${String(v).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`).join(';');
+  const headers = ['Leerling', ...qs.map((q, i) => `${q.sectionName} / ${i + 1} (/${fmt(q.max)})`), ...exam.sections.map(s => `Onderdeel: ${s.name}`), ...categories.map(c => `Categorie: ${c}`), 'Totaal', 'Maximum', 'Beantwoord', 'Status'];
+  const result = [row(headers)];
+  for (const student of students) {
+    const t = totals(exam, student.id);
+    result.push(row([student.name, ...qs.map(q => Object.hasOwn(exam.scores[student.id] ?? {}, q.id) ? fmt(exam.scores[student.id][q.id]) : ''),
+      ...exam.sections.map(s => fmt(totals(exam, student.id, q => q.sectionId === s.id).scored)),
+      ...categories.map(c => fmt(totals(exam, student.id, q => q.category === c).scored)), fmt(t.scored), fmt(t.max), `${t.answered}/${t.count}`, t.answered === t.count ? 'Volledig' : 'Onvolledig']));
+  }
+  return '\uFEFF' + result.join('\r\n');
+}

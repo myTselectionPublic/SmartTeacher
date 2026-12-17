@@ -1,0 +1,107 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const puppeteer = require(process.env.PUPPETEER_MODULE || 'puppeteer');
+const root = path.resolve(import.meta.dirname, '..');
+const browser = await puppeteer.launch({
+  executablePath: process.env.BROWSER_PATH, headless: true,
+  ignoreDefaultArgs: ['--disable-extensions'],
+  args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--no-first-run']
+});
+try {
+  const worker = await browser.waitForTarget(t => t.type() === 'service_worker' && t.url().endsWith('/background.js'), { timeout: 15000 });
+  const appUrl = worker.url().replace(/background\.js$/, 'app.html?demo=1');
+  const page = await browser.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(appUrl); await page.waitForSelector('.question.active');
+  assert.equal(await page.evaluate(() => chrome.runtime.getManifest().manifest_version), 3);
+  assert.equal(await page.$$eval('.student', els => els.length), 5);
+  const permissions = await page.evaluate(() => new Promise(resolve => chrome.permissions.getAll(resolve)));
+  assert.deepEqual(permissions.permissions.sort(), ['scripting', 'storage']);
+  assert.deepEqual(permissions.origins.sort(), ['https://*.smartschool.be/*', 'https://*.smartschool.nl/*']);
+  async function waitTitle(title) {
+    let current;
+    for (let i = 0; i < 40; i++) {
+      current = await page.evaluate(() => chrome.action.getTitle({}));
+      if (current.endsWith(title)) {
+        const colors = await page.evaluate(async () => {
+          const href = document.querySelector('link[rel=icon]')?.href;
+          if (!href) return null;
+          const img = await createImageBitmap(await (await fetch(href)).blob());
+          const ctx = new OffscreenCanvas(32, 32).getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          return [1, 6].map(x => Array.from(ctx.getImageData(x, 16, 1, 1).data).slice(0, 3));
+        });
+        const orange = [255,98,14], gray = [132,136,142];
+        const expected = title === 'Geen Smartschool-tab' ? [gray,gray] :
+          title === 'niet verbonden' ? [orange,orange] : [[0,104,238],orange];
+        if (JSON.stringify(colors) === JSON.stringify(expected)) {
+          console.log('Verified favicon', title);
+          return;
+        }
+        if (i === 39) assert.deepEqual(colors, expected);
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.fail(`Expected ${title}, got ${current}`);
+  }
+  await waitTitle('Geen Smartschool-tab');
+  const school = await browser.newPage();
+  await school.setRequestInterception(true);
+  let expired = false;
+  school.on('request', request => {
+    if (request.isNavigationRequest()) return request.respond({ contentType: 'text/html', body: '<title>Test</title>' });
+    const method = new URLSearchParams(request.postData()).get('rpc_method');
+    const results = {
+      getSessionUser: 42,
+      getNavigation: { currentWorkyear: 'test', navigation: [{ raw: '5LA', crum: { path: 'Vijfde jaar»Latijn»5LA' },
+        data: [{ coursename: 'Latijn', data: { classID: '1', groupID: '2', modelID: '3', courseID: '4', ownerID: '5' } }] }] },
+      init: { left_0: { stream: [{ r: 'pupil_7_1', v: '<span>Testleerling</span>' }] }, periods: [{ id: '6', name: 'ST1' }] },
+      getEvaluations: { head: [] }
+    };
+    return request.respond({ contentType: 'application/json', body: JSON.stringify({ session: expired ? 0 : 1, result: results[method] }) });
+  });
+  await school.goto('https://ruusbroec.smartschool.be/');
+  await waitTitle('niet verbonden');
+  const schoolId = await page.evaluate(async () => (await chrome.tabs.query({ url: 'https://ruusbroec.smartschool.be/*' }))[0].id);
+  const workspace = await browser.newPage();
+  await workspace.goto(appUrl.replace('demo=1', 'source=' + schoolId));
+  async function checkRoster() {
+    await workspace.waitForFunction(() => document.querySelector('#notice.error') || document.querySelector('#student-name').textContent, { timeout: 5000 });
+    assert.equal(await workspace.$eval('#connection', el => el.textContent), 'ruusbroec.smartschool.be · verbonden');
+    assert.equal(await workspace.$eval('#student-name', el => el.textContent), 'Testleerling');
+  }
+  await checkRoster();
+  await workspace.goto(appUrl.replace('demo=1', 'source=99999999'));
+  await checkRoster();
+  await workspace.goto(appUrl.split('?')[0]);
+  await workspace.click('#connect');
+  await checkRoster();
+  await workspace.close();
+  const rpc = method => page.evaluate(async method => {
+    const [tab] = await chrome.tabs.query({ url: 'https://ruusbroec.smartschool.be/*' });
+    return chrome.runtime.sendMessage({ type: 'rpc', tabId: tab.id, method, params: method === 'getNavigation' ? [42,0] : [], teacher: 42 });
+  }, method);
+  assert.equal((await rpc('getSessionUser')).result, 42);
+  assert.equal((await rpc('getNavigation')).ok, true);
+  await waitTitle('Smartschool verbonden');
+  await page.bringToFront();
+  await page.reload();
+  await waitTitle('Smartschool verbonden');
+  expired = true;
+  assert.equal((await rpc('init')).ok, false);
+  await waitTitle('niet verbonden');
+  expired = false;
+  await rpc('getNavigation');
+  await waitTitle('Smartschool verbonden');
+  await school.goto('https://ruusbroec.smartschool.be/login');
+  await waitTitle('niet verbonden');
+  await school.close();
+  await waitTitle('Geen Smartschool-tab');
+  const result = await page.evaluate(() => chrome.runtime.sendMessage({ type: 'rpc', tabId: -1, method: 'getSessionUser', params: [] }));
+  assert.equal(result.ok, false);
+  assert.deepEqual(errors, []);
+  console.log('Unpacked extension smoke check passed: MV3 service worker loaded, extension UI rendered, minimal permissions confirmed and background message handler responded.');
+} finally { await browser.close(); }

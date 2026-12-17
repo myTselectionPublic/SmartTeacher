@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SmartTeacher</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-icon">Σ</span><div>SmartTeacher<small>SMARTSCHOOL WERKRUIMTE</small></div></div><div class="connection"><span id="connection">Niet verbonden</span><button id="connect">Verbinden</button></div></header>
+  <div id="toasts"></div>
+  <section class="context" aria-label="Puntenboek selecteren">
+    <label>Richting / groep<select id="direction" disabled><option>Kies een richting</option></select></label>
+    <label>Klas<select id="class" disabled><option>Kies een klas</option></select></label>
+    <label>Vak<select id="course" disabled><option>Kies een vak</option></select></label>
+    <label>Rapport / periode<select id="report" disabled><option>Kies een rapport</option></select></label>
+  </section>
+  <div class="workspace">
+    <aside><div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Voortgang wordt op deze computer opgeslagen.</p></aside>
+    <main>
+      <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><div class="spacer"></div><button id="backup" disabled>Back-up</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label><button id="csv" disabled>Exporteer CSV</button></div>
+      <div id="empty" class="empty"><span class="empty-icon">Σ</span><h1>Meer aandacht voor het nakijken.</h1><p>Kies je richting, klas, vak en rapport.<br>Stel je vragen in en tel punten met één toetsaanslag.</p><button id="demo">Probeer met voorbeeldgegevens</button></div>
+      <section id="scoring" hidden>
+        <div class="student-heading"><div><p class="eyebrow" id="exam-title"></p><h1 id="student-name"></h1><p id="progress-label"></p></div><div class="total"><strong id="total"></strong><span id="total-status"></span></div></div>
+        <div class="progress-track"><div id="progress-bar"></div></div>
+        <div class="scoring-layout"><div><div class="question-toolbar"><h2>Vragen & punten</h2><button id="undo" disabled>Ongedaan maken</button></div><div id="questions"></div><div class="student-nav"><button id="previous">← Vorige leerling</button><button id="next" class="primary">Volgende leerling →</button></div></div><div class="summary"><h2>Overzicht</h2><p class="eyebrow">PER ONDERDEEL</p><div id="section-totals"></div><p class="eyebrow">PER CATEGORIE</p><div id="category-totals"></div><div class="manual"><label>Score geselecteerde vraag<input id="manual" inputmode="decimal" placeholder="Bijv. 1,25"></label><button id="manual-save">Score invoeren ↵</button><button id="clear-score">Score wissen</button></div></div></div>
+      </section>
+    </main>
+  </div>
+  <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">← → vraag · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
+  <dialog id="editor"><form id="exam-form"><div class="dialog-heading"><div><p class="eyebrow">EXAMENOPBOUW</p><h2>Vragen instellen</h2></div><button type="button" id="close-editor" aria-label="Sluiten">✕</button></div><label>Naam van het examen<input id="edit-name" required></label><div class="category-editor">
+      <h2>Categorieën voor dit examen</h2>
+      <div id="categories"></div>
+      <div class="category-entry"><input id="category-name" placeholder="Nieuwe categorie" aria-label="Categorienaam"><button type="button" id="add-category">Toevoegen</button></div>
+      <p id="category-error" role="alert"></p>
+    </div>
+    <div id="edit-sections"></div><button type="button" id="add-section">+ Onderdeel toevoegen</button><p id="editor-error" role="alert"></p><div class="dialog-actions"><button type="button" id="cancel-editor">Annuleren</button><button type="submit" class="primary">Examen opslaan</button></div></form></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

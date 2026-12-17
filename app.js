@@ -1,0 +1,447 @@
+import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, setScore, validateExam, csvExport } from './core.js';
+
+const $ = id => document.getElementById(id);
+const session = globalThis.chrome?.storage?.session;
+if (session) {
+  const favicon = document.createElement('link');
+  favicon.rel = 'icon';
+  favicon.type = 'image/png';
+  document.head.append(favicon);
+  session.onChanged.addListener(({ favicon: change }) => {
+    if (change?.newValue) favicon.href = change.newValue;
+  });
+  session.get('favicon').then(saved => {
+    if (saved.favicon && !favicon.hasAttribute('href')) favicon.href = saved.favicon;
+  });
+}
+const params = new URLSearchParams(location.search);
+let source = Number(params.get('source')), teacher, origin, workyear, options = [], chosen, reports = [], students = [], evaluations = [];
+let db = { exams: [], selected: null }, contextKey, studentId, questionIndex = 0, history = [], draft, demo = false, busy = false, saveChain = Promise.resolve(), saveRevision = 0;
+const exam = () => db.exams.find(e => e.id === db.selected);
+const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const selectedReport = () => reports.find(r => r.id === $('report').value);
+function dismiss(id) {
+  const toast = $(id);
+  if (!toast) return;
+  clearTimeout(toast.timer);
+  toast.remove();
+}
+function notice(text, error = false, id = 'notice') {
+  dismiss(id);
+  const toast = document.createElement('div');
+  toast.id = id;
+  toast.className = 'toast' + (error === 'warning' ? ' warning' : error ? ' error' : '');
+  const message = document.createElement('span');
+  message.setAttribute('role', error ? 'alert' : 'status');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Melding sluiten');
+  close.textContent = '×';
+  close.onclick = () => dismiss(id);
+  toast.append(message, close);
+  $('toasts').append(toast);
+  message.textContent = text;
+  if (!error) toast.timer = setTimeout(() => dismiss(id), text.length > 90 ? 6000 : 3000);
+}
+function select(id, items, selected) {
+  $(id).replaceChildren(...items.map(item => new Option(item.name, item.id)));
+  if (selected && items.some(i => i.id === selected)) $(id).value = selected;
+  $(id).disabled = busy || !items.length;
+}
+function refreshDisabled() {
+  for (const id of ['direction', 'class', 'course', 'report']) $(id).disabled = busy || !$(id).options.length || !options.length;
+  $('connect').disabled = busy;
+  $('new-exam').disabled = busy || !contextKey;
+  for (const id of ['edit-exam', 'backup', 'csv', 'exam-select']) $(id).disabled = busy || !exam();
+  $('import').disabled = busy || !contextKey;
+}
+async function run(fn) {
+  if (busy) return;
+  busy = true; refreshDisabled();
+  try { await fn(); } catch (error) { notice(error.message, true); }
+  finally { busy = false; refreshDisabled(); }
+}
+async function rpc(method, args = []) {
+  if (!globalThis.chrome?.runtime?.sendMessage) throw new Error('Installeer de extensie in Chrome om met Smartschool te verbinden.');
+  const result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args, teacher });
+  if (!result?.ok) {
+    $('connection').textContent = 'Niet verbonden';
+    throw new Error(result?.error || 'Geen verbinding met Smartschool.');
+  }
+  origin = result.origin;
+  return result.result;
+}
+async function read(key) {
+  if (demo) return JSON.parse(localStorage.getItem(key) || 'null');
+  return (await chrome.storage.local.get(key))[key];
+}
+function persist() {
+  const key = contextKey, snapshot = structuredClone(db), isDemo = demo, revision = ++saveRevision;
+  $('save-status').textContent = 'Opslaan…';
+  saveChain = saveChain.catch(() => {}).then(async () => {
+    if (isDemo) localStorage.setItem(key, JSON.stringify(snapshot));
+    else await chrome.storage.local.set({ [key]: snapshot });
+    if (revision === saveRevision) {
+      $('save-status').textContent = '✓ Lokaal opgeslagen';
+      dismiss('save-error');
+    }
+  }).catch(() => {
+    $('save-status').textContent = 'Opslaan mislukt';
+    notice('Opslaan op deze computer is mislukt. Maak nu een back-up voordat je dit venster sluit.', true, 'save-error');
+  });
+}
+function invalidateContext() {
+  contextKey = null; students = []; db = { exams: [], selected: null }; history = []; studentId = null; render();
+}
+async function connect() {
+  teacher = null;
+  $('connection').textContent = 'Niet verbonden';
+  if (globalThis.chrome?.tabs?.query) {
+    const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().host_permissions });
+    const tab = tabs.find(t => t.id === source) ?? tabs.sort((a,b) => b.lastAccessed - a.lastAccessed)[0];
+    if (!tab) throw new Error('Geen toegankelijke Smartschool-tab gevonden. Open je schoolsite in dit Chrome-profiel en controleer de sitetoegang van de extensie.');
+    source = tab.id;
+  }
+  demo = false; options = []; reports = []; invalidateContext();
+  for (const id of ['direction', 'class', 'course', 'report']) select(id, []);
+  $('connection').textContent = 'Verbinden…';
+  teacher = await rpc('getSessionUser');
+  if (!(Number(teacher) > 0)) {
+    $('connection').textContent = 'Niet verbonden';
+    throw new Error('Je bent niet aangemeld als Skore-gebruiker.');
+  }
+  const nav = await rpc('getNavigation', [teacher, 0]);
+  options = navigationOptions(nav); workyear = nav.currentWorkyear;
+  if (!options.length) {
+    $('connection').textContent = 'Niet verbonden';
+    throw new Error('Geen puntenboeken gevonden voor deze gebruiker. Open Skore en controleer je rechten.');
+  }
+  $('connection').textContent = `${new URL(origin).hostname} · verbonden`;
+  const directions = [...new Map(options.map(o => [`${o.modelID}:${o.groupID}`, { id: `${o.modelID}:${o.groupID}`, name: `${o.year} / ${o.direction}` }])).values()];
+  select('direction', directions);
+  await loadDirection();
+}
+async function loadDirection() {
+  const choices = options.filter(o => `${o.modelID}:${o.groupID}` === $('direction').value);
+  select('class', [...new Map(choices.map(o => [o.classID, { id: o.classID, name: o.className }])).values()]);
+  await loadClass();
+}
+async function loadClass() {
+  const choices = options.filter(o => `${o.modelID}:${o.groupID}` === $('direction').value && o.classID === $('class').value);
+  select('course', choices.map(o => ({ id: o.key, name: o.course })));
+  await loadCourse();
+}
+async function loadCourse() {
+  chosen = options.find(o => o.key === $('course').value);
+  invalidateContext(); select('report', []);
+  if (!chosen) return;
+  notice('Leerlingen en rapporten laden…');
+  const result = await rpc('init', [[chosen.courseID], [chosen.ownerID], teacher, [chosen.modelID, chosen.groupID], 0, 0]);
+  students = studentsFromInit(result, chosen.classID);
+  reports = reportOptions(result);
+  select('report', reports);
+  await loadReport();
+}
+async function loadReport() {
+  const report = selectedReport(); contextKey = null; evaluations = []; history = []; db = { exams: [], selected: null }; render();
+  if (!report) { notice('Dit puntenboek bevat geen rapporten of periodes.', true); return; }
+  if (!demo && report.kind === 'period') {
+    const data = await rpc('getEvaluations', [report.rpcId, teacher, [chosen.courseID], chosen.groupID, 0, [chosen.modelID, chosen.groupID]]);
+    evaluations = (data?.head ?? []).filter(e => Number(e.evaltype) === 1 && !e.formula);
+  }
+  contextKey = ['examenteller-v1', origin, teacher, workyear, chosen.modelID, chosen.groupID, chosen.classID, chosen.courseID, report.id].join('|');
+  await saveChain;
+  const stored = await read(contextKey);
+  if (stored) {
+    if (!Array.isArray(stored.exams)) throw new Error('De opgeslagen examens zijn niet leesbaar. Importeer een back-up.');
+    const migrate = stored.exams.some(e => !e.categories || questions(e).some(q => 'label' in q));
+    stored.exams.forEach(validateExam); db = stored;
+    if (migrate) persist();
+  }
+  if (!db.exams.length) { const e = makeExam(); db = { exams: [e], selected: e.id }; persist(); }
+  if (!exam()) db.selected = db.exams[0].id;
+  studentId = students[0]?.id; questionIndex = 0;
+  render();
+  notice(demo ? 'Voorbeeldmodus · fictieve leerlingen. Je wijzigingen blijven apart van je Smartschool-gegevens.' : `${students.length} leerlingen geladen. Scores worden lokaal bewaard. Gebruik CSV voor je totalen; er worden geen punten naar Smartschool geschreven.`);
+}
+function makeExam() {
+  const e = newExam();
+  if (evaluations.length) e.sections = evaluations.map(v => ({ id: uid(), name: plainText(v.title), questions: [{ id: uid(), max: Math.min(3, Number(v.max) || 3), category: 'Taal' }] }));
+  return e;
+}
+function selectStudent(id) {
+  studentId = id; questionIndex = 0;
+  const qs = questions(exam()), scores = exam().scores[id] ?? {};
+  const first = qs.findIndex(q => !Object.hasOwn(scores, q.id));
+  if (first >= 0) questionIndex = first;
+  $('manual').value = ''; render();
+}
+function renderStudents() {
+  $('student-count').textContent = students.length;
+  const search = $('search').value.toLocaleLowerCase();
+  $('students').innerHTML = students.filter(s => s.name.toLocaleLowerCase().includes(search)).map(s => {
+    const t = exam() ? totals(exam(), s.id) : { answered: 0, count: 0 };
+    const complete = t.count > 0 && t.answered === t.count;
+    return `<button class="student ${studentId === s.id ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${studentId === s.id}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
+  }).join('');
+}
+function render() {
+  const e = exam(), student = students.find(s => s.id === studentId);
+  select('exam-select', db.exams.map(e => ({ id: e.id, name: e.name })), db.selected);
+  refreshDisabled(); renderStudents();
+  $('empty').hidden = !!e && !!student;
+  $('scoring').hidden = !e || !student;
+  if (!e || !student) return;
+  const qs = questions(e), t = totals(e, studentId);
+  questionIndex = Math.max(0, Math.min(questionIndex, qs.length - 1));
+  $('exam-title').textContent = `${chosen.className} / ${chosen.course} / ${e.name}`;
+  $('student-name').textContent = student.name.replace(/^\d+\.\s*/, '');
+  $('progress-label').textContent = `${t.answered} van ${t.count} vragen ingevoerd · ${selectedReport()?.name ?? ''}`;
+  $('total').textContent = `${fmt(t.scored)} / ${fmt(t.max)}`;
+  $('total-status').textContent = t.answered === t.count ? 'Volledig nagekeken' : 'Voorlopig totaal · nog niet volledig';
+  $('progress-bar').style.width = `${t.count ? t.answered / t.count * 100 : 0}%`;
+  let index = 0;
+  $('questions').innerHTML = e.sections.map(s => {
+    const subtotal = totals(e, studentId, q => q.sectionId === s.id);
+    return `<section class="section"><div class="section-head"><span>${escape(s.name)}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map(q => {
+      const i = index++, value = e.scores[studentId]?.[q.id];
+      return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(i + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category)}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
+    }).join('')}</section>`;
+  }).join('');
+  $('section-totals').innerHTML = e.sections.map(s => summaryRow(s.name, totals(e, studentId, q => q.sectionId === s.id))).join('');
+  $('category-totals').innerHTML = [...new Set(qs.map(q => q.category))].map(c => summaryRow(c, totals(e, studentId, q => q.category === c))).join('');
+  $('undo').disabled = !history.length;
+  const si = students.findIndex(s => s.id === studentId);
+  $('previous').disabled = si <= 0;
+}
+function summaryRow(name, t) { return `<div class="summary-row"><span>${escape(name)}</span><strong>${fmt(t.scored)} / ${fmt(t.max)}</strong></div>`; }
+let alertAudio;
+function soundAlert(message, warning = false) {
+  notice(message, warning ? 'warning' : true);
+  try {
+    alertAudio ??= new AudioContext();
+    if (alertAudio.state === 'suspended') alertAudio.resume().catch(() => {});
+    const start = alertAudio.currentTime;
+    const tone = alertAudio.createOscillator();
+    const volume = alertAudio.createGain();
+    tone.frequency.setValueAtTime(660, start);
+    tone.frequency.setValueAtTime(440, start + 0.12);
+    for (const time of [start, start + 0.12]) {
+      volume.gain.setValueAtTime(0, time);
+      volume.gain.linearRampToValueAtTime(0.16, time + 0.008);
+      volume.gain.linearRampToValueAtTime(0, time + 0.105);
+    }
+    tone.connect(volume).connect(alertAudio.destination);
+    tone.start(start);
+    tone.stop(start + 0.23);
+  } catch {
+    // Keep visual feedback available if the browser cannot initialise audio.
+  }
+}
+function recordScore(value) {
+  if (busy || $('editor').open || !exam() || !studentId) return;
+  const e = exam(), q = questions(e)[questionIndex];
+  if (!q) return;
+  try {
+    const previous = e.scores[studentId]?.[q.id];
+    setScore(e, studentId, q.id, value);
+    history.push({ examId: e.id, studentId, questionId: q.id, previous });
+    const number = questionIndex + 1;
+    const last = questionIndex === questions(e).length - 1;
+    if (!last) questionIndex++;
+    $('manual').value = ''; persist(); render();
+    notice(last ? 'Laatste vraag ingevuld. Controleer het totaal en ga naar de volgende leerling.' : `Vraag ${number}: ${fmt(value)} punten. Volgende vraag geselecteerd.`);
+    scrollQuestion();
+  } catch (error) { soundAlert(error.message); }
+}
+function clearScore() {
+  if (!exam() || !studentId || busy) return;
+  const q = questions(exam())[questionIndex], scores = exam().scores[studentId];
+  if (!q || !Object.hasOwn(scores ?? {}, q.id)) return;
+  history.push({ examId: exam().id, studentId, questionId: q.id, previous: scores[q.id] });
+  delete scores[q.id]; persist(); render(); notice('Score gewist. De vraag is opnieuw onbeantwoord.');
+}
+function undo() {
+  const action = history.pop(); if (!action) return;
+  const e = db.exams.find(e => e.id === action.examId); if (!e) return;
+  e.scores[action.studentId] ??= {};
+  if (action.previous === undefined) delete e.scores[action.studentId][action.questionId];
+  else e.scores[action.studentId][action.questionId] = action.previous;
+  db.selected = e.id; studentId = action.studentId;
+  questionIndex = questions(e).findIndex(q => q.id === action.questionId);
+  persist(); render(); notice('Laatste wijziging ongedaan gemaakt.'); scrollQuestion();
+}
+function scrollQuestion() { document.querySelector('.question.active')?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
+function navigateStudent(delta) {
+  const i = students.findIndex(s => s.id === studentId) + delta;
+  if (delta > 0 && i === students.length) {
+    soundAlert('Je bent al bij de laatste leerling.', true);
+    return;
+  }
+  if (!students[i]) return;
+  selectStudent(students[i].id);
+  document.querySelector('.student.active')?.scrollIntoView({ block: 'nearest' });
+  scrollQuestion();
+}
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type })), a = document.createElement('a');
+  a.href = url; a.download = name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function openEditor() { if (!exam()) return; draft = structuredClone(exam()); resetCategory(); $('edit-name').value = draft.name; $('editor-error').textContent = ''; renderEditor(); $('editor').showModal(); }
+let editingCategory = -1;
+function resetCategory() {
+  editingCategory = -1;
+  $('category-name').value = '';
+  $('category-error').textContent = '';
+  $('add-category').textContent = 'Toevoegen';
+}
+$('categories').onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  resetCategory();
+  const i = Number(button.dataset.index);
+  if (button.dataset.action === 'rename') {
+    editingCategory = i;
+    $('category-name').value = draft.categories[i];
+    $('category-name').select();
+    $('add-category').textContent = 'Hernoemen';
+  } else {
+    if (draft.categories.length === 1 || questions(draft).some(q => q.category === draft.categories[i])) {
+      $('category-error').textContent = 'Behoud minstens één categorie en wijs gebruikte categorieën eerst opnieuw toe.';
+      return;
+    }
+    draft.categories.splice(i, 1);
+    renderEditor();
+  }
+};
+function commitCategory() {
+  const name = $('category-name').value.trim();
+  if (!name || draft.categories.some((c, i) => i !== editingCategory && c.toLowerCase() === name.toLowerCase())) {
+    $('category-error').textContent = 'Vul een unieke categorienaam in.';
+    return false;
+  }
+  if (editingCategory < 0) draft.categories.push(name);
+  else {
+    const old = draft.categories[editingCategory];
+    draft.categories[editingCategory] = name;
+    for (const section of draft.sections) for (const q of section.questions) {
+      if (q.category === old) q.category = name;
+    }
+  }
+  resetCategory();
+  renderEditor();
+  return true;
+}
+$('add-category').onclick = commitCategory;
+$('category-name').onkeydown = event => {
+  if (event.key === 'Enter') { event.preventDefault(); commitCategory(); }
+};
+function renderEditor() {
+  let number = 0;
+  $('categories').innerHTML = draft.categories.map((name, i) =>
+    `<span><button type="button" data-index="${i}" data-action="rename" title="Hernoemen">${escape(name)} ✎</button><button type="button" data-index="${i}" aria-label="${escape(name)} verwijderen">×</button></span>`
+  ).join('');
+  const choices = current => draft.categories.map(c =>
+    `<option value="${escape(c)}" ${c === current ? 'selected' : ''}>${escape(c)}</option>`
+  ).join('');
+  $('edit-sections').innerHTML = draft.sections.map((s, si) => `<section class="edit-section"><div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label><button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${++number}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}<button type="button" data-add-q="${si}">+ Vraag toevoegen</button></section>`).join('');
+}
+function removeQuestionScores(ids) { for (const scores of Object.values(draft.scores)) for (const id of ids) delete scores[id]; }
+async function demoMode() {
+  demo = true; teacher = 'demo'; origin = 'demo'; workyear = '2026-2027';
+  chosen = { key: 'demo', modelID: 'demo', groupID: 'demo', classID: 'demo', courseID: 'demo', className: '5LA', course: 'Latijn', direction: 'Latijn-Wetenschappen', year: 'Vijfde jaar' };
+  options = [chosen]; reports = [{ id: 'period:demo', rpcId: 'demo', kind: 'period', name: 'Kerstrapport · ST1 (voorbeeld)' }];
+  select('direction', [{ id: 'demo:demo', name: 'Vijfde jaar / Latijn-Wetenschappen' }]); select('class', [{ id: 'demo', name: '5LA' }]); select('course', [{ id: 'demo', name: 'Latijn' }]); select('report', reports);
+  students = ['1. De Smet, Emma', '2. Janssens, Lucas', '3. Peeters, Noor', '4. Willems, Arthur', '5. Maes, Louise'].map((name, i) => ({ id: `demo-${i}`, name }));
+  $('connection').textContent = 'Voorbeeldmodus';
+  await loadReport();
+  if (exam().name === 'Nieuw examen' && questions(exam()).length === 1 && !Object.keys(exam().scores).length) {
+    exam().name = 'Examen Latijn · december';
+    exam().sections = ['Taal', 'Lectuur', 'Cultuur'].map(name => ({ id: uid(), name, questions: Array.from({ length: 4 }, () => ({ id: uid(), max: 3, category: name })) }));
+    persist(); render();
+  }
+}
+
+$('connect').onclick = () => run(connect);
+$('demo').onclick = () => run(demoMode);
+for (const [id, fn] of [['direction', loadDirection], ['class', loadClass], ['course', loadCourse], ['report', loadReport]]) $(id).onchange = () => run(async () => { if (!demo) await fn(); });
+$('students').onclick = event => { const b = event.target.closest('[data-student]'); if (b && !busy && exam()) selectStudent(b.dataset.student); };
+$('search').oninput = renderStudents;
+$('questions').onclick = event => { const b = event.target.closest('[data-question]'); if (b) { questionIndex = Number(b.dataset.question); $('manual').value = ''; render(); } };
+$('previous').onclick = () => navigateStudent(-1); $('next').onclick = () => navigateStudent(1);
+$('manual-save').onclick = () => {
+  const raw = $('manual').value.trim().replace(',', '.');
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) {
+    soundAlert('Voer een geldige numerieke score in.');
+    $('manual').select();
+    return;
+  }
+  recordScore(Number(raw));
+};
+$('manual').onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); $('manual-save').click(); } };
+$('clear-score').onclick = clearScore; $('undo').onclick = undo;
+$('exam-select').onchange = () => { db.selected = $('exam-select').value; history = []; questionIndex = 0; persist(); render(); };
+$('new-exam').onclick = () => { const e = makeExam(); db.exams.push(e); db.selected = e.id; history = []; persist(); render(); openEditor(); };
+$('edit-exam').onclick = openEditor;
+for (const id of ['close-editor', 'cancel-editor']) $(id).onclick = () => $('editor').close();
+$('add-section').onclick = () => { draft.sections.push({ id: uid(), name: 'Nieuw onderdeel', questions: [] }); renderEditor(); };
+$('edit-sections').oninput = event => {
+  const { section, q, field } = event.target.dataset; if (!field) return;
+  const target = q === undefined ? draft.sections[Number(section)] : draft.sections[Number(section)].questions[Number(q)];
+  target[field] = field === 'max' ? Number(event.target.value) : event.target.value;
+};
+$('edit-sections').onclick = event => {
+  const b = event.target.closest('button'); if (!b) return;
+  if (b.dataset.addQ !== undefined) {
+    const s = draft.sections[Number(b.dataset.addQ)]; s.questions.push({ id: uid(), max: 3, category: s.questions.at(-1)?.category || draft.categories[0] });
+  } else if (b.dataset.removeQ !== undefined) {
+    const s = draft.sections[Number(b.dataset.section)], q = s.questions[Number(b.dataset.removeQ)];
+    if (Object.values(draft.scores).some(scores => Object.hasOwn(scores, q.id)) && !confirm('Deze vraag heeft scores. Wil je de vraag en die scores verwijderen?')) return;
+    removeQuestionScores([q.id]); s.questions.splice(Number(b.dataset.removeQ), 1);
+  } else if (b.dataset.removeSection !== undefined) {
+    const s = draft.sections[Number(b.dataset.removeSection)];
+    if (s.questions.length && !confirm('Wil je dit onderdeel, alle vragen en bijbehorende scores verwijderen?')) return;
+    removeQuestionScores(s.questions.map(q => q.id)); draft.sections.splice(Number(b.dataset.removeSection), 1);
+  }
+  renderEditor();
+};
+$('exam-form').onsubmit = event => {
+  event.preventDefault(); draft.name = $('edit-name').value.trim();
+  if ($('category-name').value.trim() && !commitCategory()) return;
+  for (const s of draft.sections) s.name = s.name.trim();
+  try { validateExam(draft); db.exams[db.exams.findIndex(e => e.id === draft.id)] = draft; history = []; questionIndex = 0; persist(); $('editor').close(); render(); notice('Vragen opgeslagen. Selecteer een leerling en begin met nakijken.'); }
+  catch (error) { $('editor-error').textContent = error.message; }
+};
+$('backup').onclick = () => download(`${exam().name}.json`, JSON.stringify({ version: 1, contextKey, exam: exam() }, null, 2), 'application/json');
+$('csv').onclick = () => download(`${exam().name}-${chosen.className}.csv`, csvExport(exam(), students), 'text/csv;charset=utf-8');
+$('import').onchange = event => run(async () => {
+  const file = event.target.files[0]; event.target.value = ''; if (!file) return;
+  if (!contextKey) throw new Error('Selecteer eerst een klas en rapport.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Dit bestand is te groot (maximaal 5 MB).');
+  const data = JSON.parse(await file.text());
+  if (data.version !== 1) throw new Error('Onbekende back-upversie.');
+  const imported = validateExam(data.exam);
+  // Import always makes a separate exam, preserving all existing work.
+  imported.id = uid(); imported.name += ' (import)';
+  const sameContext = data.contextKey === contextKey;
+  if (!sameContext) imported.scores = {};
+  db.exams.push(imported); db.selected = imported.id; history = []; questionIndex = 0; persist(); render();
+  if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');
+  else notice('Vragen als apart examen geïmporteerd. Scores van een andere klas of rapport zijn niet overgenomen.', 'warning');
+});
+$('shortcuts').innerHTML = Object.entries(KEY_SCORES).map(([key, value]) => `<span class="shortcut"><kbd>${key}</kbd>${fmt(value)}</span>`).join('');
+$('shortcuts').insertAdjacentHTML('beforeend', '<span class="shortcut"><kbd>x</kbd>Volgende leerling</span>');
+document.addEventListener('keydown', event => {
+  if (event.isComposing || event.repeat || busy || $('editor').open || !exam() || !studentId || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); return; }
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const key = event.key.toLowerCase();
+  if (Object.hasOwn(KEY_SCORES, key)) { event.preventDefault(); recordScore(KEY_SCORES[key]); }
+  else if (key === 'x') { event.preventDefault(); navigateStudent(1); }
+  else if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); clearScore(); }
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); questionIndex += event.key === 'ArrowRight' ? 1 : -1; render(); scrollQuestion(); }
+});
+render();
+if (params.has('demo')) run(demoMode);
+else if (params.has('source')) run(connect);
+else notice('Open deze extensie vanuit je aangemelde Smartschool-tab.');

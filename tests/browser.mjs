@@ -1,0 +1,182 @@
+// Uses any installed Puppeteer plus Chrome/Edge. No Smartschool network requests.
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const puppeteer = require(process.env.PUPPETEER_MODULE || 'puppeteer');
+const root = path.resolve(import.meta.dirname, '..');
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const server = http.createServer(async (req, res) => {
+  const name = new URL(req.url, 'http://localhost').pathname;
+  if (!/^\/[a-z-]+\.(js|css|html)$/.test(name)) { res.writeHead(404).end(); return; }
+  try { const file = path.join(root, name); res.setHeader('Content-Type', types[path.extname(file)]); res.end(await fs.readFile(file)); }
+  catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+let browser;
+try {
+  browser = await puppeteer.launch({ executablePath: process.env.BROWSER_PATH, headless: true, args: ['--no-first-run', '--disable-gpu'] });
+  const page = await browser.newPage(); await page.setViewport({ width: 1440, height: 1100 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const base = `http://127.0.0.1:${server.address().port}/app.html`;
+  await page.goto(`${base}?demo=1`); await page.waitForSelector('.question.active');
+  assert.equal(await page.$$eval('.student', els => els.length), 5);
+  await page.evaluate(() => {
+    window.alertStarts = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      window.alertStarts++;
+    };
+  });
+  const alerts = () => page.evaluate(() => window.alertStarts);
+  await page.click('#questions .question');
+  for (const key of ['h', 'j', 'k', 'l', 'm']) await page.keyboard.press(key);
+  await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
+  await page.keyboard.press('n');
+  assert.match(await page.$eval('#total', el => el.textContent), /10,5 \/ 36/);
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '7');
+  await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control');
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '6');
+  assert.match(await page.$eval('#progress-label', el => el.textContent), /^6 van 12/);
+  await page.keyboard.press('n');
+  await page.click('#search'); await page.type('#search', 'h');
+  assert.match(await page.$eval('#progress-label', el => el.textContent), /^7 van 12/);
+  await page.keyboard.press('x');
+  await page.$eval('#search', el => { el.value = ''; el.dispatchEvent(new Event('input')); });
+  assert.equal(await page.$eval('.student.active', el => el.dataset.student), 'demo-0');
+  await page.click('[data-student="demo-0"]');
+  await page.keyboard.press('x');
+  assert.equal(await page.$eval('.student.active', el => el.dataset.student), 'demo-1');
+  assert.match(await page.$eval('#total', el => el.textContent), /^0 \/ 36/);
+  await page.keyboard.press('j');
+  await page.click('[data-student="demo-0"]');
+  await page.keyboard.press('x');
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '1');
+  await page.click('[data-student="demo-4"]');
+  assert.equal(await alerts(), 0);
+  await page.keyboard.press('x');
+  assert.equal(await alerts(), 1);
+  await page.click('#next');
+  assert.equal(await alerts(), 2);
+  assert.match(await page.$eval('#notice.warning', el => el.textContent), /laatste leerling/);
+  assert.equal(await page.$eval('.student.active', el => el.dataset.student), 'demo-4');
+  await page.type('#manual', 'abc');
+  await page.keyboard.press('Enter');
+  assert.equal(await alerts(), 3);
+  await page.keyboard.type('4');
+  await page.click('#manual-save');
+  assert.equal(await alerts(), 4);
+  assert.match(await page.$eval('#notice.error', el => el.textContent), /tussen 0 en 3/);
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '0');
+  assert.match(await page.$eval('#progress-label', el => el.textContent), /^0 van 12/);
+  await page.click('[data-student="demo-0"]');
+  await page.reload(); await page.waitForSelector('.question.active');
+  assert.match(await page.$eval('#total', el => el.textContent), /10,5 \/ 36/);
+  await page.click('#edit-exam'); await page.waitForSelector('#editor[open]');
+  assert.equal(await page.$('[data-field="label"]'), null);
+  assert.equal(await page.$$eval('.sequence', els => els[4].textContent), '5');
+  await page.type('#category-name', 'Vertaling');
+  await page.click('#add-category');
+  await page.select('.edit-question select', 'Vertaling');
+  await page.click('#categories [data-action="rename"][data-index="3"]');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' A');
+  await page.click('#add-category');
+  assert.equal(await page.$eval('.edit-question select', el => el.value), 'Vertaling A');
+  await page.click('#exam-form button[type="submit"]');
+  await page.reload(); await page.waitForSelector('.question.active');
+  assert.match(await page.$eval('#category-totals', el => el.textContent), /Vertaling A0,5 \/ 3/);
+  await page.click('#edit-exam');
+  await page.$eval('[data-q="0"][data-field="max"]', el => { el.value = '0.25'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.click('#exam-form button[type="submit"]');
+  assert.match(await page.$eval('#editor-error', el => el.textContent), /bestaande score/);
+  await page.click('#cancel-editor');
+  await page.click('[data-question="0"]'); await page.click('#manual'); await page.type('#manual', '1,25'); await page.keyboard.press('Enter');
+  assert.match(await page.$eval('#total', el => el.textContent), /11,25 \/ 36/);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.click('#edit-exam');
+  await page.$eval('[data-q="0"][data-field="max"]', el => { el.value = '1.5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.click('#exam-form button[type="submit"]');
+  await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
+  assert.match(await page.$eval('#notice', el => el.textContent), /tussen 0 en 1,5/);
+  assert.equal(await page.$eval('#toasts', el => getComputedStyle(el).position), 'fixed');
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  await page.click('#notice.error button');
+  assert.equal(await page.$('#notice'), null);
+  await page.keyboard.press('k');
+  await page.waitForSelector('#notice [role=status]');
+  await page.waitForSelector('#notice', { hidden: true, timeout: 5000 });
+  await page.click('#undo');
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '0');
+  await page.evaluate(() => {
+    const original = URL.createObjectURL;
+    URL.createObjectURL = blob => { window.testDownload = blob; return original(blob); };
+    HTMLAnchorElement.prototype.click = () => {};
+  });
+  await page.click('#csv');
+  const csv = await page.evaluate(() => window.testDownload.text());
+  assert.ok(csv.includes('"11,25"')); assert.ok(csv.includes('"Onvolledig"'));
+  await page.click('#backup');
+  const backup = await page.evaluate(() => window.testDownload.text());
+  assert.ok(!backup.includes('"label"'));
+  assert.ok(JSON.parse(backup).exam.categories.includes('Vertaling A'));
+  assert.equal(JSON.parse(backup).exam.name, 'Examen Latijn · december');
+  await page.evaluate(content => {
+    const transfer = new DataTransfer(); transfer.items.add(new File([content], 'backup.json', { type: 'application/json' }));
+    const input = document.querySelector('#import'); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, backup);
+  await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('inclusief scores'));
+  assert.equal(await page.$$eval('#exam-select option', els => els.length), 2);
+  assert.match(await page.$eval('#total', el => el.textContent), /11,25/);
+  await page.evaluate(content => {
+    const data = JSON.parse(content); data.contextKey = 'different-context';
+    const transfer = new DataTransfer(); transfer.items.add(new File([JSON.stringify(data)], 'template.json', { type: 'application/json' }));
+    const input = document.querySelector('#import'); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, backup);
+  await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('niet overgenomen'));
+  await page.waitForSelector('#notice.warning [role=alert]');
+  assert.match(await page.$eval('#total', el => el.textContent), /^0 \/ 34,5/);
+  await page.select('#exam-select', JSON.parse(backup).exam.id);
+  await page.setViewport({ width: 1024, height: 900 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.setViewport({ width: 1440, height: 1100 });
+  if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH, fullPage: true });
+
+  // Test the connected UI, RPC arguments, class filtering and context isolation.
+  const connected = await browser.newPage();
+  await connected.evaluateOnNewDocument(() => {
+    const saved = {};
+    window.chrome = { runtime: { sendMessage: async msg => {
+      const { method, params } = msg; let result;
+      if (method === 'getSessionUser') result = 42;
+      else if (method === 'getNavigation') result = { currentWorkyear: 'test-year', navigation: [{ raw: 'Vijfde jaar', children: [{ raw: 'Latijn', children: ['A', 'B'].map((cls, i) => ({ raw: cls, crum: { path: `Vijfde jaar&#187;Latijn&#187;${cls}` }, data: [{ coursename: 'Latijn', data: { classID: String(i + 1), groupID: '2', modelID: '3', courseID: '4', ownerID: String(i + 10) } }] })) }] }] };
+      else if (method === 'init') {
+        if (params[3].join(',') !== '3,2' || params[0][0] !== '4') throw new Error('Wrong init arguments');
+        result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1' }] };
+      } else if (method === 'getEvaluations') {
+        if (params[0] !== '5' || params[1] !== 42) throw new Error('Wrong evaluation arguments'); result = { head: [] };
+      } else throw new Error('Unexpected RPC');
+      return { ok: true, result, origin: 'https://test.smartschool.be' };
+    } }, storage: { local: { get: async key => ({ [key]: saved[key] }), set: async obj => Object.assign(saved, structuredClone(obj)) } } };
+  });
+  connected.on('pageerror', e => errors.push(e.message));
+  await connected.goto(`${base}?source=123`); await connected.waitForSelector('.question.active');
+  assert.equal(await connected.$$eval('.student', els => els.length), 1);
+  assert.equal(await connected.$eval('#student-name', el => el.textContent), 'Student A');
+  await connected.keyboard.press('j');
+  await connected.select('#class', '2');
+  await connected.waitForFunction(() => document.querySelector('#student-name').textContent === 'Student B');
+  assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
+  await connected.select('#class', '1');
+  await connected.waitForFunction(() => document.querySelector('#student-name').textContent === 'Student A');
+  assert.match(await connected.$eval('#total', el => el.textContent), /^1 \/ 3/);
+  await connected.select('#report', 'report:6');
+  await connected.waitForFunction(() => document.querySelector('#report').disabled === false);
+  assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
+  assert.deepEqual(errors, []);
+  console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, decimal entry, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
+} finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
