@@ -78,7 +78,8 @@ try {
   assert.match(await page.$eval('#total', el => el.textContent), /10,5 \/ 36/);
   await page.click('#edit-exam'); await page.waitForSelector('#editor[open]');
   assert.equal(await page.$('[data-field="label"]'), null);
-  assert.equal(await page.$$eval('.sequence', els => els[4].textContent), '5');
+  assert.deepEqual(await page.$$eval('.edit-section', sections => sections.map(section => [...section.querySelectorAll('.sequence')].map(el => el.textContent))), Array.from({ length: 3 }, () => ['1', '2', '3', '4']));
+  assert.deepEqual(await page.$$eval('#questions .section', sections => sections.map(section => [...section.querySelectorAll('.question-num')].map(el => el.textContent))), Array.from({ length: 3 }, () => ['01', '02', '03', '04']));
   await page.type('#category-name', 'Vertaling');
   await page.click('#add-category');
   await page.select('.edit-question select', 'Vertaling');

@@ -203,9 +203,9 @@ function render() {
   let index = 0;
   $('questions').innerHTML = e.sections.map(s => {
     const subtotal = totals(e, studentId, q => q.sectionId === s.id);
-    return `<section class="section"><div class="section-head"><span>${escape(s.name)}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map(q => {
+    return `<section class="section"><div class="section-head"><span>${escape(s.name)}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map((q, qi) => {
       const i = index++, value = e.scores[studentId]?.[q.id];
-      return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(i + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category)}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
+      return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(qi + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category)}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
     }).join('')}</section>`;
   }).join('');
   $('section-totals').innerHTML = e.sections.map(s => summaryRow(s.name, totals(e, studentId, q => q.sectionId === s.id))).join('');
@@ -337,14 +337,13 @@ $('category-name').onkeydown = event => {
   if (event.key === 'Enter') { event.preventDefault(); commitCategory(); }
 };
 function renderEditor() {
-  let number = 0;
   $('categories').innerHTML = draft.categories.map((name, i) =>
     `<span><button type="button" data-index="${i}" data-action="rename" title="Hernoemen">${escape(name)} ✎</button><button type="button" data-index="${i}" aria-label="${escape(name)} verwijderen">×</button></span>`
   ).join('');
   const choices = current => draft.categories.map(c =>
     `<option value="${escape(c)}" ${c === current ? 'selected' : ''}>${escape(c)}</option>`
   ).join('');
-  $('edit-sections').innerHTML = draft.sections.map((s, si) => `<section class="edit-section"><div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label><button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${++number}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}<button type="button" data-add-q="${si}">+ Vraag toevoegen</button></section>`).join('');
+  $('edit-sections').innerHTML = draft.sections.map((s, si) => `<section class="edit-section"><div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label><button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}<button type="button" data-add-q="${si}">+ Vraag toevoegen</button></section>`).join('');
 }
 function removeQuestionScores(ids) { for (const scores of Object.values(draft.scores)) for (const id of ids) delete scores[id]; }
 async function demoMode() {

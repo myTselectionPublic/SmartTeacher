@@ -23,13 +23,13 @@
     </main>
   </div>
   <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">← → vraag · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
-  <dialog id="editor"><form id="exam-form"><div class="dialog-heading"><div><p class="eyebrow">EXAMENOPBOUW</p><h2>Vragen instellen</h2></div><button type="button" id="close-editor" aria-label="Sluiten">✕</button></div><label>Naam van het examen<input id="edit-name" required></label><div class="category-editor">
+  <dialog id="editor"><form id="exam-form"><div class="dialog-body"><div class="dialog-heading"><div><p class="eyebrow">EXAMENOPBOUW</p><h2>Vragen instellen</h2></div><button type="button" id="close-editor" aria-label="Sluiten">✕</button></div><label>Naam van het examen<input id="edit-name" required></label><div class="category-editor">
       <h2>Categorieën voor dit examen</h2>
       <div id="categories"></div>
       <div class="category-entry"><input id="category-name" placeholder="Nieuwe categorie" aria-label="Categorienaam"><button type="button" id="add-category">Toevoegen</button></div>
       <p id="category-error" role="alert"></p>
     </div>
-    <div id="edit-sections"></div><button type="button" id="add-section">+ Onderdeel toevoegen</button><p id="editor-error" role="alert"></p><div class="dialog-actions"><button type="button" id="cancel-editor">Annuleren</button><button type="submit" class="primary">Examen opslaan</button></div></form></dialog>
+    <div id="edit-sections"></div><button type="button" id="add-section">+ Onderdeel toevoegen</button><p id="editor-error" role="alert"></p></div><div class="dialog-actions"><button type="button" id="cancel-editor">Annuleren</button><button type="submit" class="primary">Examen opslaan</button></div></form></dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>
