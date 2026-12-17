@@ -24,6 +24,25 @@ try {
   const base = `http://127.0.0.1:${server.address().port}/app.html`;
   await page.goto(`${base}?demo=1`); await page.waitForSelector('.question.active');
   assert.equal(await page.$$eval('.student', els => els.length), 5);
+  await page.keyboard.type('lll');
+  assert.equal(await page.$('.summary .below-half'), null);
+  await page.click('#undo');
+  assert.equal(await page.$$eval('.summary .below-half', els => els.length), 2);
+  await page.click('#undo');
+  await page.click('#undo');
+  for (const width of [1440, 1024, 800]) {
+    await page.setViewport({ width, height: 650 });
+    await page.click('[data-question="9"]');
+    await page.keyboard.press('j');
+    assert.ok(await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const panel = rect('.summary'), question = rect('.question.active'), footer = rect('footer');
+      return panel.top >= 0 && panel.bottom <= footer.top && question.bottom <= footer.top &&
+        (question.right <= panel.left || question.top >= panel.bottom);
+    }), `Overzicht and active question visible at ${width}px`);
+    await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control');
+  }
+  await page.setViewport({ width: 1440, height: 1100 });
   await page.evaluate(() => {
     window.alertStarts = 0;
     const start = OscillatorNode.prototype.start;
@@ -288,11 +307,14 @@ try {
   assert.deepEqual(await scaled.$$eval('#class-results thead tr:last-child th', cells =>
     cells.map(th => th.textContent)), ['Taal hernoemd/ 5', 'Subtotaal/ 10', 'Lectuur/ 9', 'Taal hernoemd/ 3', 'Subtotaal/ 20', 'Cultuur/ 12', 'Subtotaal/ 12']);
   assert.deepEqual(partial[0], ['0,5*', '1*', '—', '—', '—', '—', '—', '1*']);
+  assert.deepEqual(await scaled.$$eval('#class-results td.below-half', cells => cells.map(c => c.textContent)), ['0,5*', '1*', '1*']);
+  assert.equal(await scaled.$eval('#class-results tbody td:last-child', el => getComputedStyle(el).color), 'rgb(188, 37, 55)');
   assert.deepEqual(partial[5], Array(8).fill('—'));
   await scaled.keyboard.press('m');
   await scaled.click('[data-student="demo-0"]');
   assert.ok(await scaled.$('#class-overview[hidden]'));
   assert.equal(await scaled.$eval('#total', el => el.textContent), '1 / 42');
+  assert.equal(await scaled.$eval('#total', el => getComputedStyle(el).color), 'rgb(188, 37, 55)');
   await scaled.click('[data-question="1"]');
   for (let i = 1; i < 12; i++) await scaled.keyboard.press('n');
   await scaled.keyboard.press('x');
@@ -357,6 +379,7 @@ try {
   await checkExcel('detailed');
   await scaled.click('#show-categories');
   await checkExcel('compact');
+  assert.deepEqual(await scaled.$$eval('#class-results td.below-half', cells => cells.map(c => c.textContent)), ['1', '0', '0', '1', '0', '0*']);
   assert.deepEqual(await scaled.$$eval('#class-results thead th', cells => cells.map(th => th.textContent)),
     ['Leerling', 'Taal/ 10', 'Lectuur/ 20', 'Cultuur/ 12', 'Totaal/ 42']);
   assert.deepEqual(await results(), graded.map(row => [row[1], row[4], row[6], row[7]]));

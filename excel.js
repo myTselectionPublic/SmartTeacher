@@ -49,10 +49,10 @@ function column(n) {
 }
 
 const styles = `<styleSheet xmlns="${ns}">
-  <fonts count="3">${[10, 10, 14].map((size, i) => `<font>${i ? '<b/>' : ''}<sz val="${size}"/><color rgb="${i ? 'FF22664F' : 'FF24342F'}"/><name val="Segoe UI"/></font>`).join('')}</fonts>
+  <fonts count="3">${[10, 10, 14].map((size, i) => `<font>${i ? '<b/>' : ''}<sz val="${size}"/><color rgb="${i ? 'FF0067AD' : 'FF262626'}"/><name val="Segoe UI"/></font>`).join('')}</fonts>
   <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-  ${['E1EEE6','EDF4EF','F4F9F5'].map(rgb => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>
-  <borders count="2"><border/><border><bottom style="thin"><color rgb="FFDCE4DF"/></bottom></border></borders>
+  ${['DCEEFF','EDF5FC','F2F8FF'].map(rgb => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>
+  <borders count="2"><border/><border><bottom style="thin"><color rgb="FFD3D9DF"/></bottom></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="8">${[[0,0,'left'],[2,0,'left'],[1,2,'center'],[1,3,'left'],[0,0,'right'],[1,4,'right'],[1,2,'right'],[1,2,'left']].map(([font,fill,align]) =>
     `<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${align}" vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs>

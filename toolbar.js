@@ -17,7 +17,7 @@ function icon(state, size) {
     ctx.translate(5, 5);
     ctx.scale(38 / 48, 38 / 48);
   }
-  ctx.fillStyle = state ? '#ff620e' : '#84888e';
+  ctx.fillStyle = state ? '#ff520e' : '#84888e';
   ctx.beginPath();
   ctx.roundRect(0, 0, 48, 48, 5);
   ctx.fill();

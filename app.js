@@ -70,15 +70,24 @@ async function run(fn) {
   try { await fn(); } catch (error) { notice(error.message, true); }
   finally { busy = false; refreshDisabled(); }
 }
+function setConnected(connected) {
+  const button = $('connect');
+  button.classList.toggle('primary', connected);
+  button.querySelector('span').textContent = connected ? 'Verbonden' : 'Verbinden';
+  button.title = connected ? 'Verbinding met Smartschool vernieuwen' : 'Verbinden met Smartschool';
+  $('connection').textContent = connected ? `${new URL(origin).hostname} · verbonden` : 'Niet verbonden';
+}
 async function rpc(method, args = []) {
-  if (!globalThis.chrome?.runtime?.sendMessage) throw new Error('Installeer de extensie in Chrome om met Smartschool te verbinden.');
-  const result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args, teacher });
-  if (!result?.ok) {
-    $('connection').textContent = 'Niet verbonden';
-    throw new Error(result?.error || 'Geen verbinding met Smartschool.');
+  try {
+    if (!globalThis.chrome?.runtime?.sendMessage) throw new Error('Installeer de extensie in Chrome om met Smartschool te verbinden.');
+    const result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args, teacher });
+    if (!result?.ok) throw new Error(result?.error || 'Geen verbinding met Smartschool.');
+    origin = result.origin;
+    return result.result;
+  } catch (error) {
+    setConnected(false);
+    throw error;
   }
-  origin = result.origin;
-  return result.result;
 }
 async function read(key) {
   if (demo) return JSON.parse(localStorage.getItem(key) || 'null');
@@ -104,7 +113,7 @@ function invalidateContext() {
 }
 async function connect() {
   teacher = null;
-  $('connection').textContent = 'Niet verbonden';
+  setConnected(false);
   if (globalThis.chrome?.tabs?.query) {
     const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().host_permissions });
     const tab = tabs.find(t => t.id === source) ?? tabs.sort((a,b) => b.lastAccessed - a.lastAccessed)[0];
@@ -125,7 +134,7 @@ async function connect() {
     $('connection').textContent = 'Niet verbonden';
     throw new Error('Geen puntenboeken gevonden voor deze gebruiker. Open Skore en controleer je rechten.');
   }
-  $('connection').textContent = `${new URL(origin).hostname} · verbonden`;
+  setConnected(true);
   const directions = [...new Map(options.map(o => [`${o.modelID}:${o.groupID}`, { id: `${o.modelID}:${o.groupID}`, name: `${o.year} / ${o.direction}` }])).values()];
   select('direction', directions);
   await loadDirection();
@@ -313,7 +322,7 @@ function renderClassOverview() {
     ${[...classes.values()].map(group => `<tbody>
       ${grouped ? `<tr><th scope="rowgroup" colspan="${columns.length + 1}"><span>${escape(group[0].student.className)}</span></th></tr>` : ''}
       ${group.map(row => `<tr><th scope="row">${escape(row.student.name)}</th>${row.scores.map((t, i) =>
-        `<td class="${columns[i].subtotal ? 'subtotal' : ''}">${cell(t)}</td>`).join('')}</tr>`).join('')}
+        `<td class="${columns[i].subtotal ? 'subtotal' : ''}${belowHalf(t) ? ' below-half' : ''}">${cell(t)}</td>`).join('')}</tr>`).join('')}
     </tbody>`).join('')}
     <tfoot>${statRow('Gemiddelde', 'average')}${statRow('Mediaan', 'median')}
       <tr><th scope="row">Volledig nagekeken</th>${stats.map(s => `<td>${s.count} / ${students.length}</td>`).join('')}</tr>
@@ -359,6 +368,7 @@ function render() {
   $('student-name').textContent = student.name.replace(/^\d+\.\s*/, '');
   $('progress-label').textContent = `${t.answered} van ${t.count} vragen ingevoerd · ${selectedReport()?.name ?? ''}`;
   $('total').textContent = `${fmt(t.scored)} / ${fmt(t.max)}`;
+  $('total').classList.toggle('below-half', belowHalf(t));
   $('total-status').textContent = t.answered === t.count ? 'Volledig nagekeken' : 'Voorlopig totaal · nog niet volledig';
   $('progress-bar').style.width = `${t.count ? t.answered / t.count * 100 : 0}%`;
   let index = 0;
@@ -376,7 +386,10 @@ function render() {
   const si = students.findIndex(s => s.id === studentId);
   $('previous').disabled = si <= 0;
 }
-function summaryRow(name, t) { return `<div class="summary-row"><span>${escape(name)}</span><strong>${fmt(t.scored)} / ${fmt(t.max)}</strong></div>`; }
+function belowHalf(t) {
+  return t.answered > 0 && t.scored < t.max / 2;
+}
+function summaryRow(name, t) { return `<div class="summary-row"><span>${escape(name)}</span><strong class="${belowHalf(t) ? 'below-half' : ''}">${fmt(t.scored)} / ${fmt(t.max)}</strong></div>`; }
 let alertAudio;
 function soundAlert(message, warning = false) {
   notice(message, warning ? 'warning' : true);
@@ -437,6 +450,10 @@ function undo() {
   questionIndex = questions(e).findIndex(q => q.id === action.questionId);
   persist(); render(); notice('Laatste wijziging ongedaan gemaakt.'); scrollQuestion();
 }
+const footer = document.querySelector('footer');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--footer-height', footer.offsetHeight + 'px');
+}).observe(footer);
 function scrollQuestion() { document.querySelector('.question.active')?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
 function navigateStudent(delta) {
   const i = students.findIndex(s => s.id === studentId) + delta;
@@ -564,6 +581,7 @@ async function demoMode() {
   select('direction', [{ id: 'demo:demo', name: 'Vijfde jaar / Latijn-Wetenschappen' }]); select('class', [allClasses, { id: 'demo', name: '5LA' }]); select('course', [{ id: 'demo', name: 'Latijn' }]); select('report', reports);
   roster = ['1. De Smet, Emma', '2. Janssens, Lucas', '3. Peeters, Noor', '4. Willems, Arthur', '5. Maes, Louise'].map((name, i) => ({ id: `demo-${i}`, name, classID: chosen.classID, className: chosen.className }));
   courseClasses = [chosen]; filterRoster();
+  setConnected(false);
   $('connection').textContent = 'Voorbeeldmodus';
   await loadReport();
 }

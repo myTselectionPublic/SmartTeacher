@@ -34,7 +34,7 @@ try {
           ctx.drawImage(img, 0, 0);
           return [1, 6].map(x => Array.from(ctx.getImageData(x, 16, 1, 1).data).slice(0, 3));
         });
-        const orange = [255,98,14], gray = [132,136,142];
+        const orange = [255,82,14], gray = [132,136,142];
         const expected = title === 'Geen Smartschool-tab' ? [gray,gray] :
           title === 'niet verbonden' ? [orange,orange] : [[0,104,238],orange];
         if (JSON.stringify(colors) === JSON.stringify(expected)) {
@@ -71,6 +71,8 @@ try {
   async function checkRoster() {
     await workspace.waitForFunction(() => document.querySelector('#notice.error') || !document.querySelector('#no-exams').hidden, { timeout: 5000 });
     assert.equal(await workspace.$eval('#connection', el => el.textContent), 'ruusbroec.smartschool.be · verbonden');
+    assert.equal(await workspace.$eval('#connect.primary', el => el.textContent), 'Verbonden');
+    assert.ok(await workspace.$eval('#connect svg', el => el.getBoundingClientRect().width > 0));
     assert.equal(await workspace.$eval('#students strong', el => el.textContent), 'Testleerling');
     assert.equal(await workspace.$$eval('#exam-select option', els => els.length), 0);
   }
@@ -79,6 +81,15 @@ try {
   await checkRoster();
   await workspace.goto(appUrl.split('?')[0]);
   await workspace.click('#connect');
+  await checkRoster();
+  expired = true;
+  await workspace.click('#connect');
+  await workspace.waitForSelector('#notice.error', { timeout: 5000 });
+  assert.equal(await workspace.$eval('#connect', el => el.textContent), 'Verbinden');
+  assert.equal(await workspace.$eval('#connect svg', el => el.getBoundingClientRect().width), 0);
+  expired = false;
+  await workspace.click('#connect');
+  await workspace.waitForSelector('#connect.primary:not(:disabled)', { timeout: 5000 });
   await checkRoster();
   await workspace.close();
   const rpc = method => page.evaluate(async method => {
