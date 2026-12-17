@@ -1,5 +1,6 @@
 import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
+import { initComments } from './comments.js';
 import { classWorkbook } from './excel.js';
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
@@ -268,6 +269,7 @@ const classResize = new ResizeObserver(() => {
 });
 classResize.observe(classTable);
 classResize.observe(classContainer);
+initComments({ exam, pupils: () => students.map(s => ({ ...s, label: studentLabel(s) })), persist });
 $('show-categories').onchange = renderClassOverview;
 function classOverviewData() {
   const e = exam();
@@ -489,6 +491,9 @@ function commitCategory() {
   else {
     const old = draft.categories[editingCategory];
     draft.categories[editingCategory] = name;
+    for (const template of draft.comments?.templates ?? []) {
+      for (const field of template.fields) if (field.category === old) field.category = name;
+    }
     for (const section of draft.sections) if (Object.hasOwn(section.categoryMaxima ?? {}, old)) {
       section.categoryMaxima = Object.fromEntries(Object.entries(section.categoryMaxima).map(([key, value]) => [key === old ? name : key, value]));
     }
@@ -713,7 +718,10 @@ $('import').onchange = event => run(async () => {
   // Import always makes a separate exam, preserving all existing work.
   imported.id = uid(); imported.name += ' (import)';
   const sameContext = !data.setupOnly && (data.contextKey === contextKey || legacyKeys.includes(data.contextKey));
-  if (!sameContext) imported.scores = {};
+  if (!sameContext) {
+    imported.scores = {};
+    if (imported.comments) imported.comments.choices = {};
+  }
   db.exams.push(imported); db.selected = imported.id; history = []; questionIndex = 0; persist(); render();
   if (data.setupOnly) notice('Examenopbouw als apart examen geïmporteerd, zonder scores.');
   else if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');

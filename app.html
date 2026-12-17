@@ -19,7 +19,13 @@
       <div id="no-exams" class="empty" hidden><h1>Nog geen examens</h1><p>Kies + Nieuw examen of importeer een back-up.</p></div>
       <section id="class-overview" aria-labelledby="class-title" hidden>
         <div class="class-heading">
-          <div><h1 id="class-title" tabindex="-1">Klasoverzicht</h1><div id="class-context"></div></div>
+          <div>
+            <div class="class-title-row">
+              <h1 id="class-title" tabindex="-1">Klasoverzicht</h1>
+              <button id="comments" aria-haspopup="dialog">Vakcommentaar</button>
+            </div>
+            <div id="class-context"></div>
+          </div>
           <label><input id="show-categories" type="checkbox" checked aria-controls="class-results">Subcategorieën tonen</label>
         </div>
         <div class="class-scroll" tabindex="0"><table id="class-results" aria-labelledby="class-title"></table></div>
@@ -34,6 +40,33 @@
     </main>
   </div>
   <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">Getal + Enter · Esc annuleren · ← → vraag · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
+  <dialog id="comment-dialog" aria-labelledby="comment-title">
+    <div class="dialog-heading"><h2 id="comment-title">Vakcommentaar</h2><button id="comment-close" aria-label="Sluiten">✕</button></div>
+    <p class="muted">Bewaar teksten bij dit examen. De standaard geldt voor alle leerlingen zonder eigen keuze. Kopieer het voorbeeld om het in Smartschool te plakken.</p>
+    <div class="comment-line">
+      <label>Opgeslagen teksten<select id="comment-list"></select></label>
+      <button id="comment-new">+ Nieuwe tekst</button><button id="comment-delete" class="remove">Verwijderen</button>
+    </div>
+    <label>Naam van de tekst<input id="comment-name" placeholder="Bijv. Algemene feedback"></label>
+    <label>Commentaar<textarea rows="4" id="comment-body" placeholder="Schrijf je vakcommentaar en voeg hieronder velden in."></textarea></label>
+    <div class="comment-line">
+      <label>Veld invoegen<select id="comment-field"></select></label>
+      <button id="comment-insert">Invoegen</button>
+    </div>
+    <div class="comment-line">
+      <button id="comment-save" class="primary">Tekst opslaan</button>
+      <label>Standaard voor dit examen<select id="comment-default"></select></label>
+    </div>
+    <div class="comment-preview">
+      <div class="comment-line">
+        <label>Leerling<select id="comment-student"></select></label>
+        <label>Tekst voor deze leerling<select id="comment-choice"></select></label>
+      </div>
+      <div class="comment-line"><strong id="preview-label">Voorbeeld</strong><button id="comment-copy">Kopiëren</button></div>
+      <div id="comment-output"></div>
+      <p id="comment-status" role="status"></p>
+    </div>
+  </dialog>
   <dialog id="export-dialog" aria-labelledby="export-title" aria-describedby="export-name">
     <form method="dialog">
       <div class="dialog-heading">

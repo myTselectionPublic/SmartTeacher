@@ -1,3 +1,4 @@
+import { commentFields, previewComment } from '../core.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from '../core.js';
@@ -122,4 +123,18 @@ test('legacy exams retain scores and categories without storing question text', 
   assert.equal('label' in q, false);
   assert.equal(totals(e, 'alice').scored, 2);
   assert.ok(csvExport(e, []).includes('Taal / 1 (/3)'));
+});
+test('comments follow section IDs, distinguish repeated categories and flag missing results', () => {
+  const exam = newExam();
+  const student = { id: 'alice', name: '12. De Wit, Anne-Marie' };
+  exam.sections.push({ id: 'reading', name: 'Lezen', questions: [{ id: 'read', category: 'Taal', max: 4 }] });
+  const fields = commentFields(exam).filter(f => f.sectionId === 'reading' && f.category === 'Taal');
+  const template = { fields, body: '{{Voornaam}} ' + fields.map(f => f.token).join('/') };
+  assert.ok(previewComment(exam, student, template).incomplete);
+  setScore(exam, student.id, 'read', 0);
+  exam.sections.reverse();
+  exam.sections[0].name = 'Lectuur';
+  assert.deepEqual(previewComment(exam, student, template), { text: 'Anne-Marie 0/4', incomplete: false });
+  exam.sections.shift();
+  assert.ok(previewComment(exam, student, template).incomplete);
 });

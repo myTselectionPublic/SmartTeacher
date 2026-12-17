@@ -96,6 +96,41 @@ export function classStats(results) {
 function validateMaximum(value) {
   if (value !== undefined && (!Number.isFinite(value) || value <= 0 || !Number.isInteger(value * 2))) throw new Error('Gebruik voor het omgerekende maximum een positief veelvoud van 0,5.');
 }
+export function commentFields(exam) {
+  const fields = [{ token: '{{Voornaam}}' }];
+  exam.sections.forEach((s, i) => {
+    const prefix = `${i + 1}. ${s.name}`;
+    function add(label, category) {
+      for (const [key, title] of [['scored', 'Score'], ['max', 'Maximum']]) {
+        fields.push({ token: `{{${title} · ${label}}}`, sectionId: s.id, category, key });
+      }
+    }
+    add(prefix);
+    for (const category of new Set(s.questions.map(q => q.category))) add(`${prefix} / ${category}`, category);
+  });
+  return fields;
+}
+
+export function previewComment(exam, student, template) {
+  const fields = new Map(template.fields.map(field => [field.token, field]));
+  let incomplete = false;
+  const text = template.body.replace(/\{\{[^{}]+\}\}/g, token => {
+    if (token === '{{Voornaam}}') {
+      const name = student.name.replace(/^\d+\.\s*/, '').trim();
+      return name.includes(',') ? name.slice(name.indexOf(',') + 1).trim() : name.split(/\s+/)[0];
+    }
+    const field = fields.get(token);
+    const section = field && exam.sections.find(s => s.id === field.sectionId);
+    if (section) {
+      const t = field.category === undefined ? sectionTotals(exam, student.id, section)
+        : categoryTotals(exam, student.id, field.category, section);
+      if (t.count && (field.key === 'max' || t.answered === t.count)) return fmt(t[field.key]);
+    }
+    incomplete = true;
+    return token;
+  });
+  return { text, incomplete };
+}
 export function validateExam(exam) {
   if (!exam || typeof exam.name !== 'string' || !exam.name.trim() || !Array.isArray(exam.sections) || !exam.sections.length || !exam.scores || typeof exam.scores !== 'object' || Array.isArray(exam.scores)) throw new Error('Ongeldig examenbestand.');
   // Legacy backups stored category names on individual questions only.
@@ -129,6 +164,13 @@ export function validateExam(exam) {
   for (const scores of Object.values(exam.scores)) {
     if (!scores || typeof scores !== 'object' || Array.isArray(scores)) throw new Error('Ongeldige scores.');
     for (const [id, value] of Object.entries(scores)) if (!qs.has(id) || !Number.isFinite(value) || value < 0 || value > qs.get(id).max) throw new Error('Een bestaande score past niet binnen het nieuwe vraagmaximum.');
+  }
+  if (exam.comments !== undefined) {
+    const c = exam.comments;
+    if (!c || !Array.isArray(c.templates) || !c.choices || typeof c.choices !== 'object' ||
+      c.templates.some(t => !t || typeof t.id !== 'string' || typeof t.name !== 'string' || typeof t.body !== 'string' ||
+        !Array.isArray(t.fields) || t.fields.some(f => !f || typeof f.token !== 'string' || !['scored', 'max'].includes(f.key))))
+      throw new Error('Ongeldig vakcommentaar.');
   }
   exam.categories = categories;
   return exam;

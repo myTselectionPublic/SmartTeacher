@@ -303,6 +303,36 @@ try {
   assert.deepEqual(graded[5], ['0,25', '0,5', '0', '0', '0', '0', '0', '1']);
   assert.deepEqual(graded[6], graded[5]);
   assert.deepEqual(graded[7], ['2 / 5', '2 / 5', ...Array(6).fill('1 / 5')]);
+  await scaled.click('#comments');
+  await scaled.type('#comment-name', 'Resultaat');
+  const insertField = async index => {
+    const token = await scaled.$eval('#comment-field', (el, i) => el.options[i].value, index);
+    await scaled.select('#comment-field', token);
+    await scaled.click('#comment-insert');
+  };
+  await insertField(0);
+  for (const index of [1, 2, 3, 4]) {
+    await scaled.keyboard.type(' ');
+    await insertField(index);
+  }
+  assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Emma 1 10 0,5 5');
+  await scaled.click('#comment-save');
+  await scaled.select('#comment-student', 'demo-2');
+  assert.equal(await scaled.$eval('#comment-copy', el => el.disabled), true);
+  await scaled.click('#comment-new');
+  await scaled.type('#comment-name', 'Alternatief');
+  await scaled.type('#comment-body', 'Dag ');
+  await insertField(0);
+  await scaled.click('#comment-save');
+  await scaled.select('#comment-choice', await scaled.$eval('#comment-list', el => el.value));
+  await scaled.click('#comment-close');
+  await scaled.reload(); await scaled.waitForSelector('.question.active');
+  await scaled.click('#show-class');
+  await scaled.click('#comments');
+  assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Emma 1 10 0,5 5');
+  await scaled.select('#comment-student', 'demo-2');
+  assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Dag Noor');
+  await scaled.click('#comment-close');
   await scaled.evaluate(() => {
     HTMLAnchorElement.prototype.click = function () {
       window.xlsx = fetch(this.href).then(response => response.arrayBuffer());
