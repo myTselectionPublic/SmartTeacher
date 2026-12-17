@@ -195,6 +195,31 @@ try {
   await scaled.keyboard.type('ha');
   assert.equal(await scaled.$$eval('.edit-section:last-child .edit-question', rows => rows.length), 6);
   await scaled.click('#cancel-editor');
+  await scaled.type('#search', 'Emma');
+  await scaled.click('aside a#show-class');
+  assert.ok(await scaled.$('main section#class-overview:not([hidden])'));
+  assert.equal(await scaled.$('.student.active'), null);
+  const results = () => scaled.$$eval('#class-results tbody tr, #class-results tfoot tr',
+    rows => rows.map(row => [...row.cells].slice(1).map(cell => cell.textContent)));
+  const partial = await results();
+  assert.equal(partial.length, 8);
+  assert.deepEqual(partial[0], ['1*', '—', '—', '1*']);
+  assert.deepEqual(partial[5], ['—', '—', '—', '—']);
+  await scaled.keyboard.press('m');
+  await scaled.click('[data-student="demo-0"]');
+  assert.ok(await scaled.$('#class-overview[hidden]'));
+  assert.equal(await scaled.$eval('#total', el => el.textContent), '1 / 42');
+  await scaled.click('[data-question="1"]');
+  for (let i = 1; i < 12; i++) await scaled.keyboard.press('n');
+  await scaled.keyboard.press('x');
+  for (let i = 0; i < 4; i++) await scaled.keyboard.press('n');
+  await scaled.click('#show-class');
+  const graded = await results();
+  assert.deepEqual(graded[0], ['1', '0', '0', '1']);
+  assert.deepEqual(graded[5], ['0,5', '0', '0', '1']);
+  assert.deepEqual(graded[6], graded[5]);
+  assert.deepEqual(graded[7], ['2 / 5', '1 / 5', '1 / 5', '1 / 5']);
+  await scaled.click('[data-student="demo-0"]');
 
   // Test the connected UI, RPC arguments, class filtering and context isolation.
   const connected = await browser.newPage();

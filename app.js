@@ -1,4 +1,4 @@
-import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, setScore, validateExam, csvExport } from './core.js';
+import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
@@ -52,6 +52,7 @@ function refreshDisabled() {
   for (const id of ['direction', 'class', 'course', 'report']) $(id).disabled = busy || !$(id).options.length || !options.length;
   $('connect').disabled = busy;
   $('new-exam').disabled = busy || !contextKey;
+  $('show-class').hidden = !exam() || !students.length;
   for (const id of ['edit-exam', 'backup', 'csv', 'exam-select']) $(id).disabled = busy || !exam();
   $('import').disabled = busy || !contextKey;
 }
@@ -169,7 +170,9 @@ function makeExam() {
   if (evaluations.length) e.sections = evaluations.map(v => ({ id: uid(), name: plainText(v.title), questions: [{ id: uid(), max: Math.min(3, Number(v.max) || 3), category: 'Taal' }] }));
   return e;
 }
+let viewingClass = false;
 function selectStudent(id) {
+  viewingClass = false;
   studentId = id; questionIndex = 0;
   const qs = questions(exam()), scores = exam().scores[id] ?? {};
   const first = qs.findIndex(q => !Object.hasOwn(scores, q.id));
@@ -182,16 +185,48 @@ function renderStudents() {
   $('students').innerHTML = students.filter(s => s.name.toLocaleLowerCase().includes(search)).map(s => {
     const t = exam() ? totals(exam(), s.id) : { answered: 0, count: 0 };
     const complete = t.count > 0 && t.answered === t.count;
-    return `<button class="student ${studentId === s.id ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${studentId === s.id}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
+    const active = !viewingClass && studentId === s.id;
+    return `<button class="student ${active ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${active}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
   }).join('');
 }
+function renderClassOverview() {
+  const e = exam();
+  const rows = students.map(student => ({
+    name: student.name,
+    scores: [...e.sections.map(section => sectionTotals(e, student.id, section)), examTotals(e, student.id)]
+  }));
+  const columns = [...e.sections.map(section => section.name), 'Totaal'];
+  const stats = columns.map((_, i) => classStats(rows.map(row => row.scores[i])));
+  const cell = t => !t.answered ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
+  const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
+    `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
+  $('class-context').textContent = `${chosen.className} · ${e.name} · ${students.length} leerlingen`;
+  $('class-results').innerHTML = `
+    <thead><tr><th scope="col">Leerling</th>${columns.map((name, i) =>
+      `<th scope="col">${escape(name)}<small>/ ${fmt(rows[0].scores[i].max)}</small></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>${row.scores.map(t =>
+      `<td>${cell(t)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot>${statRow('Gemiddelde', 'average')}${statRow('Mediaan', 'median')}
+      <tr><th scope="row">Volledig nagekeken</th>${stats.map(s => `<td>${s.count} / ${students.length}</td>`).join('')}</tr>
+    </tfoot>`;
+}
+$('show-class').onclick = event => {
+  event.preventDefault();
+  if (busy) return;
+  viewingClass = true;
+  render();
+  $('class-title').focus({ preventScroll: true });
+};
 function render() {
   const e = exam(), student = students.find(s => s.id === studentId);
   select('exam-select', db.exams.map(e => ({ id: e.id, name: e.name })), db.selected);
   refreshDisabled(); renderStudents();
   $('empty').hidden = !!e && !!student;
-  $('scoring').hidden = !e || !student;
+  $('scoring').hidden = viewingClass || !e || !student;
+  $('class-overview').hidden = !viewingClass || !e || !student;
+  $('show-class').setAttribute('aria-current', viewingClass ? 'page' : 'false');
   if (!e || !student) return;
+  if (viewingClass) return renderClassOverview();
   const qs = questions(e), t = examTotals(e, studentId);
   questionIndex = Math.max(0, Math.min(questionIndex, qs.length - 1));
   $('exam-title').textContent = `${chosen.className} / ${chosen.course} / ${e.name}`;
@@ -510,7 +545,8 @@ $('import').onchange = event => run(async () => {
 $('shortcuts').innerHTML = Object.entries(KEY_SCORES).map(([key, value]) => `<span class="shortcut"><kbd>${key}</kbd>${fmt(value)}</span>`).join('');
 $('shortcuts').insertAdjacentHTML('beforeend', '<span class="shortcut"><kbd>x</kbd>Volgende leerling</span>');
 document.addEventListener('keydown', event => {
-  if (event.isComposing || event.repeat || busy || $('editor').open || !exam() || !studentId || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+  if (viewingClass) return;
+  if (event.isComposing || event.repeat || busy || document.querySelector('dialog[open]') || !exam() || !studentId || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); return; }
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const key = event.key.toLowerCase();

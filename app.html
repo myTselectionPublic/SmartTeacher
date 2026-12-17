@@ -11,9 +11,17 @@
     <label>Rapport / periode<select id="report" disabled><option>Kies een rapport</option></select></label>
   </section>
   <div class="workspace">
-    <aside><div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Voortgang wordt op deze computer opgeslagen.</p></aside>
+    <aside>
+      <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
+      <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Voortgang wordt op deze computer opgeslagen.</p></aside>
     <main>
       <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><div class="spacer"></div><button id="backup" disabled>Back-up</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label><button id="csv" disabled>Exporteer CSV</button></div>
+      <section id="class-overview" aria-labelledby="class-title" hidden>
+        <h1 id="class-title" tabindex="-1">Klasoverzicht</h1>
+        <div id="class-context"></div>
+        <div class="class-scroll" tabindex="0"><table id="class-results" aria-labelledby="class-title"></table></div>
+        <p class="muted">— Geen score ingevoerd · * Voorlopige score. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee.</p>
+      </section>
       <div id="empty" class="empty"><span class="empty-icon">Σ</span><h1>Meer aandacht voor het nakijken.</h1><p>Kies je richting, klas, vak en rapport.<br>Stel je vragen in en tel punten met één toetsaanslag.</p><button id="demo">Probeer met voorbeeldgegevens</button></div>
       <section id="scoring" hidden>
         <div class="student-heading"><div><p class="eyebrow" id="exam-title"></p><h1 id="student-name"></h1><p id="progress-label"></p></div><div class="total"><strong id="total"></strong><span id="total-status"></span></div></div>

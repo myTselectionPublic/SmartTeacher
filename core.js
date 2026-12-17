@@ -82,6 +82,17 @@ export function examTotals(exam, studentId) {
     return { scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
   }, { scored: 0, max: 0, answered: 0, count: 0 });
 }
+export function classStats(results) {
+  const values = results.filter(t => t.count > 0 && t.answered === t.count).map(t => t.scored).sort((a, b) => a - b);
+  const count = values.length;
+  if (!count) return { count, average: null, median: null };
+  const mid = Math.floor(count / 2);
+  return {
+    count,
+    average: values.reduce((sum, score) => sum + score, 0) / count,
+    median: count % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2
+  };
+}
 function validateMaximum(value) {
   if (value !== undefined && (!Number.isFinite(value) || value <= 0 || !Number.isInteger(value * 2))) throw new Error('Gebruik voor het omgerekende maximum een positief veelvoud van 0,5.');
 }

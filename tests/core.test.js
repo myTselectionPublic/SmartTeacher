@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, setScore, validateExam, csvExport } from '../core.js';
+import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from '../core.js';
+
+test('class statistics include completed zeros and exclude missing or partial results', () => {
+  const complete = scored => ({ scored, answered: 2, count: 2 });
+  const results = [{ scored: 8, answered: 1, count: 2 }, { scored: 0, answered: 0, count: 0 }];
+  assert.deepEqual(classStats(results), { count: 0, average: null, median: null });
+  results.push(complete(10), complete(0), complete(2));
+  assert.deepEqual(classStats(results), { count: 3, average: 4, median: 2 });
+  results.push(complete(7));
+  assert.deepEqual(classStats(results), { count: 4, average: 4.75, median: 4.5 });
+});
 
 test('converted scores round upward to half points without floating point boundary errors', () => {
   const raw = { scored: 7, max: 12, answered: 3, count: 4 };
