@@ -189,23 +189,45 @@ function renderStudents() {
     return `<button class="student ${active ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${active}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
   }).join('');
 }
+// Keep headers sticky to the page unless the table needs horizontal scrolling.
+const classTable = $('class-results');
+const classContainer = classTable.parentElement;
+const classResize = new ResizeObserver(() => {
+  classContainer.classList.toggle('wide', classTable.offsetWidth > classContainer.clientWidth);
+});
+classResize.observe(classTable);
+classResize.observe(classContainer);
+$('show-categories').onchange = renderClassOverview;
 function renderClassOverview() {
   const e = exam();
+  const detailed = $('show-categories').checked;
+  const groups = e.sections.map(section => ({
+    section, categories: detailed ? [...new Set(section.questions.map(q => q.category))] : []
+  }));
+  const columns = groups.flatMap(({ section, categories }) => [
+    ...categories.map(name => ({ name, score: id => categoryTotals(e, id, name, section) })),
+    { name: detailed ? 'Subtotaal' : section.name, score: id => sectionTotals(e, id, section), subtotal: detailed }
+  ]);
+  columns.push({ name: 'Totaal', score: id => examTotals(e, id) });
   const rows = students.map(student => ({
     name: student.name,
-    scores: [...e.sections.map(section => sectionTotals(e, student.id, section)), examTotals(e, student.id)]
+    scores: columns.map(column => column.score(student.id))
   }));
-  const columns = [...e.sections.map(section => section.name), 'Totaal'];
   const stats = columns.map((_, i) => classStats(rows.map(row => row.scores[i])));
   const cell = t => !t.answered ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
     `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
   $('class-context').textContent = `${chosen.className} · ${e.name} · ${students.length} leerlingen`;
   $('class-results').innerHTML = `
-    <thead><tr><th scope="col">Leerling</th>${columns.map((name, i) =>
-      `<th scope="col">${escape(name)}<small>/ ${fmt(rows[0].scores[i].max)}</small></th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>${row.scores.map(t =>
-      `<td>${cell(t)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <colgroup></colgroup>${groups.map(({ categories }) => `<colgroup span="${categories.length + 1}"></colgroup>`).join('')}<colgroup></colgroup>
+    <thead><tr><th rowspan="${detailed ? 2 : 1}" scope="col">Leerling</th>
+      ${detailed ? groups.map(({ section, categories }) =>
+        `<th scope="colgroup" colspan="${categories.length + 1}">${escape(section.name)}</th>`).join('') +
+        `<th rowspan="2" scope="col">Totaal<small>/ ${fmt(rows[0].scores.at(-1).max)}</small></th></tr><tr>` : ''}
+      ${(detailed ? columns.slice(0, -1) : columns).map(({ name, subtotal }, i) =>
+        `<th scope="col" class="${subtotal ? 'subtotal' : ''}">${escape(name)}<small>/ ${fmt(rows[0].scores[i].max)}</small></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>${row.scores.map((t, i) =>
+      `<td class="${columns[i].subtotal ? 'subtotal' : ''}">${cell(t)}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot>${statRow('Gemiddelde', 'average')}${statRow('Mediaan', 'median')}
       <tr><th scope="row">Volledig nagekeken</th>${stats.map(s => `<td>${s.count} / ${students.length}</td>`).join('')}</tr>
     </tfoot>`;

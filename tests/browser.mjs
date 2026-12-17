@@ -195,6 +195,9 @@ try {
   await scaled.keyboard.type('ha');
   assert.equal(await scaled.$$eval('.edit-section:last-child .edit-question', rows => rows.length), 6);
   await scaled.click('#cancel-editor');
+  await scaled.click('#edit-exam');
+  await scaled.select('select[data-section="1"][data-q="3"]', 'Taal hernoemd');
+  await scaled.click('#exam-form button[type="submit"]');
   await scaled.type('#search', 'Emma');
   await scaled.click('aside a#show-class');
   assert.ok(await scaled.$('main section#class-overview:not([hidden])'));
@@ -203,8 +206,12 @@ try {
     rows => rows.map(row => [...row.cells].slice(1).map(cell => cell.textContent)));
   const partial = await results();
   assert.equal(partial.length, 8);
-  assert.deepEqual(partial[0], ['1*', '—', '—', '1*']);
-  assert.deepEqual(partial[5], ['—', '—', '—', '—']);
+  assert.deepEqual(await scaled.$$eval('#class-results th[scope="colgroup"]', cells =>
+    cells.map(th => [th.textContent, th.colSpan])), [['Taal', 2], ['Lectuur', 3], ['Cultuur', 2]]);
+  assert.deepEqual(await scaled.$$eval('#class-results thead tr:last-child th', cells =>
+    cells.map(th => th.textContent)), ['Taal hernoemd/ 5', 'Subtotaal/ 10', 'Lectuur/ 9', 'Taal hernoemd/ 3', 'Subtotaal/ 20', 'Cultuur/ 12', 'Subtotaal/ 12']);
+  assert.deepEqual(partial[0], ['0,5*', '1*', '—', '—', '—', '—', '—', '1*']);
+  assert.deepEqual(partial[5], Array(8).fill('—'));
   await scaled.keyboard.press('m');
   await scaled.click('[data-student="demo-0"]');
   assert.ok(await scaled.$('#class-overview[hidden]'));
@@ -215,10 +222,27 @@ try {
   for (let i = 0; i < 4; i++) await scaled.keyboard.press('n');
   await scaled.click('#show-class');
   const graded = await results();
-  assert.deepEqual(graded[0], ['1', '0', '0', '1']);
-  assert.deepEqual(graded[5], ['0,5', '0', '0', '1']);
+  assert.deepEqual(graded[0], ['0,5', '1', '0', '0', '0', '0', '0', '1']);
+  assert.deepEqual(graded[5], ['0,25', '0,5', '0', '0', '0', '0', '0', '1']);
   assert.deepEqual(graded[6], graded[5]);
-  assert.deepEqual(graded[7], ['2 / 5', '1 / 5', '1 / 5', '1 / 5']);
+  assert.deepEqual(graded[7], ['2 / 5', '2 / 5', ...Array(6).fill('1 / 5')]);
+  await scaled.click('#show-categories');
+  assert.deepEqual(await scaled.$$eval('#class-results thead th', cells => cells.map(th => th.textContent)),
+    ['Leerling', 'Taal/ 10', 'Lectuur/ 20', 'Cultuur/ 12', 'Totaal/ 42']);
+  assert.deepEqual(await results(), graded.map(row => [row[1], row[4], row[6], row[7]]));
+  await scaled.click('#show-categories');
+  assert.deepEqual(await results(), graded);
+  await scaled.$eval('#class-results tbody', body => {
+    for (let i = 0; i < 30; i++) body.append(body.rows[0].cloneNode(true));
+  });
+  assert.ok(await scaled.$eval('.class-scroll', el => el.clientHeight > innerHeight && el.scrollHeight === el.clientHeight));
+  await scaled.setViewport({ width: 760, height: 650 });
+  await scaled.waitForSelector('.class-scroll.wide', { timeout: 3000 });
+  assert.ok(await scaled.$eval('.class-scroll', el => {
+    el.scrollLeft = 100;
+    return el.scrollLeft > 0 && el.scrollHeight === el.clientHeight && document.documentElement.scrollWidth <= innerWidth;
+  }));
+  await scaled.setViewport({ width: 1024, height: 650 });
   await scaled.click('[data-student="demo-0"]');
 
   // Test the connected UI, RPC arguments, class filtering and context isolation.
