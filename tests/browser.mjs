@@ -65,6 +65,27 @@ try {
   assert.match(await page.$eval('#notice.warning', el => el.textContent), /laatste leerling/);
   assert.equal(await page.$eval('.student.active', el => el.dataset.student), 'demo-4');
   assert.equal(await page.$('.summary input'), null);
+  await page.evaluate(() => document.body.dispatchEvent(
+    new KeyboardEvent('keydown', { key: '1', shiftKey: true, bubbles: true })));
+  await page.keyboard.type(',25');
+  assert.equal(await page.$eval('.pending-score', el => el.textContent), '1,25');
+  assert.match(await page.$eval('#total', el => el.textContent), /^0 \/ 36/);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '1');
+  assert.match(await page.$eval('#total', el => el.textContent), /^1,25 \/ 36/);
+  await page.keyboard.type('12');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.$eval('.question.active', el => el.dataset.question), '1');
+  assert.match(await page.$eval('#notice.error', el => el.textContent), /tussen 0 en 3/);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('.5');
+  await page.keyboard.press('Enter');
+  assert.match(await page.$eval('#total', el => el.textContent), /^2,75 \/ 36/);
+  await page.keyboard.type('2');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$('.pending-score'), null);
+  await page.click('#undo');
+  await page.click('#undo');
   await page.keyboard.press('j');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Backspace');
@@ -108,6 +129,13 @@ try {
   await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
   assert.match(await page.$eval('#notice', el => el.textContent), /tussen 0 en 1,5/);
   assert.equal(await page.$eval('#toasts', el => getComputedStyle(el).position), 'fixed');
+  for (const width of [480, 1440]) {
+    await page.setViewport({ width, height: 1100 });
+    assert.ok(await page.$eval('#notice', el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top === 16 && rect.right === innerWidth - 16 && rect.left >= 0;
+    }));
+  }
   await new Promise(resolve => setTimeout(resolve, 3300));
   await page.click('#notice.error button');
   assert.equal(await page.$('#notice'), null);

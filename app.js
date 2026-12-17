@@ -316,7 +316,23 @@ $('show-class').onclick = event => {
   render();
   $('class-title').focus({ preventScroll: true });
 };
+let pendingScore = '';
+function previewScore(text) {
+  const row = document.querySelector('.question.active');
+  const score = row.querySelector('.question-score b');
+  if (!pendingScore) {
+    score.dataset.original = score.textContent;
+    row.focus({ preventScroll: true });
+    row.onblur = () => previewScore('');
+    scrollQuestion();
+  }
+  pendingScore = text;
+  score.textContent = text || score.dataset.original;
+  score.classList.toggle('pending-score', !!text);
+  if (!text) row.onblur = null;
+}
 function render() {
+  if (pendingScore) previewScore('');
   const e = exam(), student = students.find(s => s.id === studentId);
   select('exam-select', db.exams.map(e => ({ id: e.id, name: e.name })), db.selected);
   refreshDisabled(); renderStudents();
@@ -661,7 +677,22 @@ document.addEventListener('keydown', event => {
   if (viewingClass) return;
   if (event.isComposing || event.repeat || busy || document.querySelector('dialog[open]') || !exam() || !studentId || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); return; }
-  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  // AZERTY keyboards use Shift for the number row.
+  if (/^[0-9.,]$/.test(event.key)) {
+    event.preventDefault();
+    const digit = event.key === '.' ? ',' : event.key;
+    if (digit === ',' && pendingScore.includes(',')) return;
+    previewScore(pendingScore + (!pendingScore && digit === ',' ? '0,' : digit));
+    return;
+  }
+  if (event.shiftKey) return;
+  if (pendingScore && ['Enter', 'Backspace', 'Delete', 'Escape'].includes(event.key)) {
+    event.preventDefault();
+    if (event.key === 'Enter') recordScore(Number(pendingScore.replace(',', '.')));
+    else previewScore(event.key === 'Backspace' ? pendingScore.slice(0, -1) : '');
+    return;
+  }
   const key = event.key.toLowerCase();
   if (Object.hasOwn(KEY_SCORES, key)) { event.preventDefault(); recordScore(KEY_SCORES[key]); }
   else if (key === 'x') { event.preventDefault(); navigateStudent(1); }
