@@ -88,7 +88,7 @@ export function commentWorkbook(exam, students) {
   banner(exam.name, 0, 25);
   row(24, ['Klas', 'Leerling', 'Gekozen tekst', 'Status', 'Vakcommentaar'].map((label, i) => [i + 1, label, 7]));
   for (const student of students) {
-    const template = selectedComment(exam.comments, student.id);
+    const template = selectedComment(exam.comments);
     const result = template && previewComment(exam, student, template);
     const status = !result ? 'Geen tekst gekozen' : result.incomplete ? 'Onvolledig' : 'Klaar';
     const text = result && !result.incomplete ? result.text : '';

@@ -327,6 +327,14 @@ try {
   assert.deepEqual(graded[7], ['2 / 5', '2 / 5', ...Array(6).fill('1 / 5')]);
   await scaled.click('#comments');
   await scaled.type('#comment-name', 'Resultaat');
+  assert.equal(await scaled.$eval('#comment-copy-all', el => el.disabled), true);
+  await scaled.click('#comment-insert-all');
+  assert.equal(await scaled.$eval('#comment-output', el => el.textContent),
+    'Dag Emma,\n\nTaal: 1/10\n\nLectuur: 0/20\n  • Lectuur: 0/9\n  • Taal hernoemd: 0/3\n\nCultuur: 0/12\n\nTotaal: 1/42');
+  await scaled.select('#comment-student', 'demo-1');
+  assert.match(await scaled.$eval('#comment-output', el => el.textContent), /^Dag Lucas,\n\nTaal: 0\/10/);
+  await scaled.select('#comment-student', 'demo-0');
+  await scaled.$eval('#comment-body', el => el.select());
   const insertField = async index => {
     const token = await scaled.$eval('#comment-field', (el, i) => el.options[i].value, index);
     await scaled.select('#comment-field', token);
@@ -338,6 +346,19 @@ try {
     await insertField(index);
   }
   assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Emma 1 10 0,5 5');
+  await scaled.evaluate(() => {
+    navigator.clipboard.writeText = async text => { window.copiedComment = text; };
+  });
+  await scaled.focus('#comment-name');
+  await scaled.hover('#comment-name');
+  assert.equal(await scaled.$eval('#comment-copy-all', el => getComputedStyle(el).opacity), '0');
+  await scaled.hover('#comment-body');
+  assert.equal(await scaled.$eval('#comment-copy-all', el => getComputedStyle(el).opacity), '1');
+  await scaled.click('#comment-copy-all');
+  assert.equal(await scaled.evaluate(() => window.copiedComment), await scaled.$eval('#comment-body', el => el.value));
+  await scaled.hover('#comment-output');
+  await scaled.click('#comment-copy');
+  assert.equal(await scaled.evaluate(() => window.copiedComment), 'Emma 1 10 0,5 5');
   await scaled.click('#comment-save');
   await scaled.select('#comment-student', 'demo-2');
   assert.equal(await scaled.$eval('#comment-copy', el => el.disabled), true);
@@ -346,14 +367,79 @@ try {
   await scaled.type('#comment-body', 'Dag ');
   await insertField(0);
   await scaled.click('#comment-save');
-  await scaled.select('#comment-choice', await scaled.$eval('#comment-list', el => el.value));
+  assert.equal(await scaled.$('#comment-choice'), null);
+  const resultTemplate = await scaled.$eval('#comment-default', el => el.value);
+  await scaled.select('#comment-default', await scaled.$eval('#comment-list', el => el.value));
   await scaled.click('#comment-close');
   await scaled.reload(); await scaled.waitForSelector('.question.active');
   await scaled.click('#show-class');
   await scaled.click('#comments');
-  assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Emma 1 10 0,5 5');
+  assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Dag Emma');
   await scaled.select('#comment-student', 'demo-2');
   assert.equal(await scaled.$eval('#comment-output', el => el.textContent), 'Dag Noor');
+  await scaled.hover('#comment-read');
+  assert.equal(await scaled.$eval('#comment-copy', el => getComputedStyle(el).opacity), '0');
+  await scaled.hover('#comment-output');
+  assert.equal(await scaled.$eval('#comment-copy', el => getComputedStyle(el).opacity), '1');
+  await scaled.evaluate(() => {
+    window.spoken = [];
+    window.stops = 0;
+    window.playback = [];
+    speechSynthesis.pause = () => window.playback.push('pause');
+    speechSynthesis.resume = () => window.playback.push('resume');
+    speechSynthesis.speak = utterance => window.spoken.push(utterance);
+    speechSynthesis.cancel = () => window.stops++;
+  });
+  const spoken = () => scaled.evaluate(() => window.spoken.map(u => u.text));
+  const finishSpeech = () => scaled.evaluate(() => window.spoken.at(-1).onend());
+  await scaled.click('#comment-read');
+  assert.deepEqual(await spoken(), []);
+  assert.match(await scaled.$eval('#reader-status', el => el.textContent), /Gepauzeerd/);
+  await scaled.click('#reader-play');
+  assert.equal(await scaled.$eval('#reader-play', el => el.innerText.trim()), 'Pauzeren');
+  await scaled.click('#reader-play');
+  assert.equal(await scaled.$eval('#reader-play', el => el.innerText.trim()), 'Afspelen');
+  await scaled.click('#reader-play');
+  assert.deepEqual(await scaled.evaluate(() => window.playback), ['pause', 'resume']);
+  assert.deepEqual(await spoken(), ['Dag Noor']);
+  await scaled.keyboard.press('Enter');
+  assert.match(await scaled.$eval('#reader-student', el => el.textContent), /Noor/);
+  await finishSpeech();
+  assert.match(await scaled.$eval('#reader-student', el => el.textContent), /Noor/);
+  await scaled.click('#reader-play');
+  await finishSpeech();
+  await scaled.keyboard.press('Enter');
+  assert.match(await scaled.$eval('#reader-student', el => el.textContent), /Arthur/);
+  assert.equal((await spoken()).at(-1), 'Dag Arthur');
+  await finishSpeech();
+  await scaled.click('#reader-close');
+  await scaled.select('#comment-default', resultTemplate);
+  await scaled.click('#comment-read');
+  assert.match(await scaled.$eval('#reader-status', el => el.textContent), /ontbreekt/);
+  await scaled.keyboard.press('Enter');
+  await scaled.keyboard.press('Enter');
+  await scaled.keyboard.press('Enter');
+  assert.equal(await scaled.$eval('#reader', el => el.open), false);
+  assert.deepEqual(await spoken(), ['Dag Noor', 'Dag Noor', 'Dag Arthur']);
+  await scaled.select('#comment-student', 'demo-0');
+  await scaled.click('#comment-read');
+  assert.equal(await scaled.$eval('#reader-previous', el => el.disabled), true);
+  await scaled.click('#reader-next');
+  assert.equal(await scaled.$eval('#reader-text', el => el.textContent), 'Lucas 0 10 0 5');
+  await scaled.click('#reader-previous');
+  assert.deepEqual(await spoken(), ['Dag Noor', 'Dag Noor', 'Dag Arthur']);
+  await scaled.click('#reader-play');
+  assert.equal((await spoken()).at(-1), 'Emma 1 10 0,5 5');
+  await finishSpeech();
+  await scaled.keyboard.press('Enter');
+  assert.equal((await spoken()).at(-1), 'Lucas 0 10 0 5');
+  await scaled.click('#reader-previous');
+  assert.equal(await scaled.evaluate(() => window.stops), 1);
+  assert.equal((await spoken()).length, 5);
+  await scaled.click('#reader-play');
+  await scaled.keyboard.press('Escape');
+  assert.equal(await scaled.evaluate(() => window.stops), 2);
+  assert.equal(await scaled.$eval('#comment-dialog', el => el.open), true);
   await scaled.click('#comment-close');
   await scaled.evaluate(() => {
     HTMLAnchorElement.prototype.click = function () {
@@ -369,7 +455,7 @@ try {
     return bytes;
   }
   const comments = await downloadExcel('#export-comments', 'comments');
-  assert.ok(comments.includes('Emma 1 10 0,5 5') && comments.includes('Dag Noor'));
+  assert.ok(comments.includes('Emma 1 10 0,5 5') && !comments.includes('Dag Noor'));
   assert.ok(comments.includes('Onvolledig') && !comments.includes('{{'));
   async function checkExcel(layout) {
     const bytes = await downloadExcel('#excel', layout);
@@ -406,7 +492,7 @@ try {
   const portable = await commentBackup('#backup-setup');
   const full = await commentBackup('#backup');
   assert.equal(portable.exam.comments.templates.length, 2);
-  assert.ok(full.exam.comments.choices['demo-2']);
+  assert.deepEqual(full.exam.comments.choices, {});
   assert.deepEqual(portable.exam.comments, { ...full.exam.comments, choices: {} });
   assert.deepEqual(portable.exam.scores, {});
   assert.ok(!JSON.stringify(portable).includes('demo-'));
@@ -549,7 +635,7 @@ try {
     await connected.click('#comments');
     assert.equal(await connected.$eval('#comment-default', el => el.value), portable.exam.comments.defaultId);
     assert.equal(await connected.$eval('#comment-output', el => el.textContent), 'Student 3,5 10 2 5');
-    assert.equal(await connected.$eval('#comment-choice', el => el.value), '');
+    assert.equal(await connected.$('#comment-choice'), null);
     await connected.click('#comment-close');
     await connected.click('[data-student="pupil_1_1"]');
   }

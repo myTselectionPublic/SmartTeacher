@@ -124,9 +124,54 @@
           ],
           "id": "04637b72-d8c6-403a-90bc-5a42f04ddb43",
           "name": "Kerst (incl details deel lectuur)"
+        },
+        {
+          "body": "{{Voornaam}}: \nTotaal: {{Totaalscore}}/{{Totaalmaximum}}\nDeel taal: {{Score · 1. Deel Taal}}/{{Maximum · 1. Deel Taal}}\nDeel Lectuur: {{Score · 2. Deel Lectuur}}/{{Maximum · 2. Deel Lectuur}}\nDeel NBT: {{Score · 3. NBT}}/{{Maximum · 3. NBT}}",
+          "fields": [
+            {
+              "key": "scored",
+              "sectionId": "deel-taal",
+              "token": "{{Score · 1. Deel Taal}}"
+            },
+            {
+              "key": "max",
+              "sectionId": "deel-taal",
+              "token": "{{Maximum · 1. Deel Taal}}"
+            },
+            {
+              "key": "scored",
+              "sectionId": "deel-lectuur",
+              "token": "{{Score · 2. Deel Lectuur}}"
+            },
+            {
+              "key": "max",
+              "sectionId": "deel-lectuur",
+              "token": "{{Maximum · 2. Deel Lectuur}}"
+            },
+            {
+              "key": "scored",
+              "sectionId": "deel-nbt",
+              "token": "{{Score · 3. NBT}}"
+            },
+            {
+              "key": "max",
+              "sectionId": "deel-nbt",
+              "token": "{{Maximum · 3. NBT}}"
+            },
+            {
+              "key": "scored",
+              "token": "{{Totaalscore}}"
+            },
+            {
+              "key": "max",
+              "token": "{{Totaalmaximum}}"
+            }
+          ],
+          "id": "1142ee93-c5b5-4399-931c-fb4a5b15dc8c",
+          "name": "Voorlezen"
         }
       ],
-      "defaultId": "04637b72-d8c6-403a-90bc-5a42f04ddb43",
+      "defaultId": "d036dcfe-9032-4246-a5e3-501610b997e0",
       "choices": {}
     },
     "sections": [

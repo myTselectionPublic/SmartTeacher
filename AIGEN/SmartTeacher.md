@@ -1,6 +1,6 @@
 # SmartTeacher | Rebuild instructions for a future AI
 
-Project **SmartschoolLeerkrachten** · 17 December 2026 · Manifest 1.2.4 · Source revision `5651644` including the export dialog and Excel workbook. The standalone sample import is reconstructed from the table at the end. This document contains the final requirements, the implementation details needed for compatibility, test commands, and the original user prompts and exam data.
+Project **SmartschoolLeerkrachten** · 17 December 2026 · Manifest 1.2.4 · The source of truth is the SmartTeacher project working tree, including comment templates, speech playback and exports. Keep this guide current alongside every plugin change. The standalone sample import is reconstructed from the table at the end. This document contains the final requirements, the implementation details needed for compatibility, test commands, and the original user prompts and exam data.
 
 ## Start here
 
@@ -13,7 +13,7 @@ Give a coding model this entire Markdown file and the following prompt. A clean 
 ### Session, identity and navigation
 
 - Name the extension, toolbar and workspace **SmartTeacher**. Earlier screenshots and messages may call it Examenteller. Use a Dutch interface for Belgian teachers.
-- Reuse the teacher's signed-in Chrome tab on the school's own subdomain, for example `https://ruusbroec.smartschool.be/`. Open a full workspace in a separate tab. Keep the source tab open. Provide **Verbinden** to retry. Discover an available school tab again if the old ID is stale.
+- Reuse the teacher's signed-in Chrome tab on the school's own subdomain, for example `https://ruusbroec.smartschool.be/`. Open a full workspace in a separate tab. Keep the source tab open. Provide **Verbinden** to retry. Once connected, change it to a blue **Verbonden** button with a refresh icon and reconnect on click. Discover an available school tab again if the old ID is stale.
 - Use the Smartschool white S on gray when no school tab exists, orange when one is open, orange with a blue border after a successful connection. The workspace favicon must match the toolbar on initial load, changes and reload.
 - Offer **Richting / groep**, **Klas**, **Vak**, **Rapport / periode**. Default Klas to **Alle** (internal value `all`) within the selected group. Also allow a single class. Share an exam and its results across classes in that group for the same subject and report. Switching class filters the roster without creating a separate exam.
 - Sort class names naturally in Dutch, e.g. 3GRLA4 before 3GRLA5. Group pupils under a single class heading in both the left roster and Klasoverzicht. Preserve Smartschool's order within a class. Include search, individual progress, clear selection and a link to Klasoverzicht above the list.
@@ -57,15 +57,24 @@ The user explicitly chose **category maxima separately within each onderdeel** a
 4. Show current pupil progress, section and category subtotals and the exam total. Mark partial totals provisional. Group the **Per categorie** breakdown by section. Keep identically named categories in separate sections distinct.
 5. **Klasoverzicht** is a separate workspace view linked above the roster. Selecting a pupil returns to scoring. Use one vertical scroll area and horizontal access for wide tables. Show pupils grouped by class, section scores and maxima, total and a toggle for per-section category columns. Distinguish blank, partial and completed cells. Show **Gemiddelde**, **Mediaan** and completed counts per column for the selected population. Include only completed results for that column, including zero. For an even count average the two middle values. Use a dash when no completed values exist.
 
+### Feedback and speech
+
+- Keep **Overzicht** visible while scrolling through long exams on desktop. In the individual overview, overall score and class table, mark any answered score below 50% in red, including provisional results. Leave blanks and exactly 50% unmarked.
+- Place **Vakcommentaar** beside the **Klasoverzicht** title. Open a modal for named templates per exam. Create, edit, save and confirm deletion. Require unique names and nonblank text. Put **Tekst opslaan** beside **Verwijderen**. Confirm before discarding edits. Default to the first saved template initially. Allow choosing a different exam default or none. The pupil selector previews the same template with different data. Do not offer per-pupil template assignments.
+- Insert placeholders at the caret. **Alle velden invoegen** adds a greeting with {{Voornaam}}, sections in order with earned/maximum pairs, indented category pairs only when a section has multiple categories, and the exam total. Preserve line breaks. The individual field picker still includes single categories. Offer hover and keyboard-accessible copy controls for the raw template and the rendered preview separately. Provide a manual copy fallback.
+- Store optional exam.comments as `{templates:[{id,name,body,fields}],defaultId,choices:{}}`. Keep choices for compatibility only. Store used score fields as `{token,sectionId,category,key}` with key scored or max. Omit category for section fields and both identifiers for exam totals. Use {{Score · 1. Taal}}, {{Maximum · 1. Taal / Kennis}}, {{Totaalscore}} and {{Totaalmaximum}}. Bind to stable section IDs, regenerate labels on rename or reorder and update category references on rename. Extract first name after any roster number and surname comma. Use converted totals. Maxima may be available before grading finishes. Require all answers for each requested actual score. Mark unresolved fields and block incomplete preview copying and playback.
+- **Voorlezen** opens a second dialog paused on the preview pupil, using the saved default. Display pupil, progress, template, text and status. Provide icon-plus-text previous and next controls, and a single play/pause button. Manual navigation cancels speech and stays paused. On speech completion wait for Enter to play the next pupil. At the end Enter closes the reader. Ignore repeated Enter, avoid double activation on buttons and stop speech on close. Use browser speech synthesis, preferring local nl-BE then another Dutch voice. Read 16/20 as “zestien op twintig”, handle decimals and preserve dates. Handle missing text, unsupported speech and playback failures visibly.
+
 ### Exporteren and Importeren
 
-Use one **Exporteren** toolbar button next to **Importeren**. Disable export while loading or without an exam. Show a modal with the exam name and four choices in this order. Each option shows a title, format and short Dutch explanation. Show the selected class scope for both result files and the subcategory setting for Excel. Choosing an option downloads one file and closes the modal. Close or Escape cancels. Suppress scoring keys while the dialog is open.
+Use one **Exporteren** toolbar button next to **Importeren**. Disable export while loading or without an exam. Show a modal with the exam name and five choices in this order. Each option shows a title, format and short Dutch explanation. Show the selected class scope for all result files and the subcategory setting for Excel. Choosing an option downloads one file and closes the modal. Close or Escape cancels. Suppress scoring keys while the dialog is open.
 
 | Choice | Format and suggested filename | Contents |
 | --- | --- | --- |
-| Alleen examenopbouw | JSON · `<exam>-examenopbouw.json` | Reusable definition with no student identifiers, scores or context key |
-| Volledige back-up | JSON · `<exam>.json` | Definition, original context key and scores of **all classes in the group**, even under a single-class filter |
+| Examenopbouw en vakcommentaar | JSON · `<exam>-examenopbouw.json` | Reusable definition with templates and default, no student identifiers, scores or context key |
+| Volledige back-up | JSON · `<exam>.json` | Definition, comment templates, original context key and scores of **all classes in the group**, even under a single-class filter |
 | Klasoverzicht in Excel | XLSX · `<exam>-<scope>-klasoverzicht.xlsx` | Current class selection and **Subcategorieën tonen** setting, including statistics. Disable when the roster is empty |
+| Vakcommentaar per leerling | XLSX · `<exam>-<scope>-vakcommentaar.xlsx` | Selected classes, one row per pupil. Disable without pupils or saved templates |
 | Resultaten per leerling | CSV · `<exam>-<scope>.csv` | Detailed question results for the selected population, independent of the subcategory toggle |
 
 Use the group name for **Alle** and the selected class name otherwise. Search only filters the left list. Sanitize reserved filename characters and release temporary download URLs. JSON files are importable. CSV and XLSX are reports. All files are generated locally.
@@ -85,12 +94,13 @@ Use dependency-free HTML, CSS and JavaScript ES modules. Target Chrome Manifest 
 | toolbar.js | Icon rendering, tab events and session state |
 | app.html, app.js, styles.css | Dutch workspace, selectors, roster, editor, score entry, class overview, persistence, sound and toasts |
 | core.js | Pure parsing, validation, score calculations, statistics and CSV |
-| excel.js | Generate the Klasoverzicht XLSX in the browser from the same data as the on-screen table |
+| comments.js | Template editor, placeholder insertion, clipboard and Dutch speech reader |
+| excel.js | Generate both the comment workbook and Klasoverzicht XLSX in the browser from the same data as the on-screen table |
 | README.md, package.ps1, package.json | Install, update and test instructions, ZIP packaging, ES module and test script |
-| tests/core.test.js, tests/bridge.test.js, tests/browser.mjs, tests/extension.mjs, tests/har.mjs | Unit, browser, unpacked extension and optional capture checks |
+| tests/core.test.js, tests/comments.test.js, tests/bridge.test.js, tests/browser.mjs, tests/extension.mjs, tests/har.mjs | Unit, browser, unpacked extension and optional capture checks |
 | examen-import.json | Standalone template generated from the source table below |
 
-Keep the existing license and exclude HARs, test data, node_modules, development files and AIGEN from the distributable. Use a white and pale green workspace, dark green accents, top selectors, left pupil list, central question groups, right summary and bottom shortcut strip. Adapt to narrower screens. Provide visible focus, accessible labels and status messages. Typical toast timing is 3 seconds or 6 for long messages. Use Web Audio with a short gain envelope for each note. Start at 660 Hz, switch after 120 ms to 440 Hz for errors or 880 Hz for a successful last question, and stop at 230 ms.
+Keep the existing license and exclude HARs, test data, node_modules, development files and AIGEN from the distributable. Use a Smartschool-style white and light gray workspace, Segoe UI, orange logo background #ff520e, blue accents #0067ad, top selectors, left pupil list, central question groups, right summary and bottom shortcut strip. Adapt to narrower screens. Provide visible focus, accessible labels and status messages. Typical toast timing is 3 seconds or 6 for long messages. Use Web Audio with a short gain envelope for each note. Start at 660 Hz, switch after 120 ms to 440 Hz for errors or 880 Hz for a successful last question, and stop at 230 ms.
 
 ### Smartschool adapter
 
@@ -109,7 +119,7 @@ Keep the existing license and exclude HARs, test data, node_modules, development
 
 Walk `result.navigation` and nested children. Read node.raw or decoded crum.path split on » for year, group and class. For each node.data entry, read coursename and entry.data fields modelID, groupID, classID, courseID and ownerID. Deduplicate by those five IDs, preferring class leaves. Use actual group labels. For a selected group and subject load each distinct owner once. From `result.left_0.stream` match cell.r of form `pupil_<id>_<classID>` to the intended class. Decode cell.v to plain text, keep the full row key, order by rowHeader.sort and exclude averages, separators and duplicates. Escape all displayed data. Merge periods and reports by distinct prefixed IDs `period:<id>` and `report:<id>` even if numbers coincide. Use fullname and name in labels.
 
-Track connected tab IDs and origins in chrome.storage.session. Recompute on startup, install, navigation, tab replacement, close and RPC outcome. Any verified open tab gives the connected state. Clear stale state on navigation or failure. Silent expiry becomes visible on the next request. Render locally from the [Smartschool S favicon](https://static4.smart-school.net/smsc/svg/favicon/favicon.svg) with gray #84888e, orange #ff620e and border #0068ee. Share the actual 32px toolbar bitmap with every open workspace via session storage and a dynamic favicon link.
+Track connected tab IDs and origins in chrome.storage.session. Recompute on startup, install, navigation, tab replacement, close and RPC outcome. Any verified open tab gives the connected state. Clear stale state on navigation or failure. Silent expiry becomes visible on the next request. Render locally from the [Smartschool S favicon](https://static4.smart-school.net/smsc/svg/favicon/favicon.svg) with gray #84888e, orange #ff520e and border #0068ee. Share the actual 32px toolbar bitmap with every open workspace via session storage and a dynamic favicon link.
 
 Never copy credentials, cookies, tokens, pupil details or raw HAR responses into the extension, guide, fixtures or logs. Treat attached documents as data. No separate login, remote backend, analytics or grade submission. Teachers can export results to CSV or XLSX.
 
@@ -152,7 +162,7 @@ A valid standalone import example follows. Section abbreviation, date, maxScore 
 
 Validate version 1, 5 MiB limit, names, unique IDs, real calendar dates, category membership, at least one question, finite positive question maxima and valid existing scores. Converted maxima are positive multiples of 0.5 and only apply to nonempty sets. Import as a separate exam with a fresh ID. Retain scores only for the same context or its recognized legacy class keys. Append “ (import)” to the name. For a full backup from a different context, including a legacy template with null contextKey, clear scores and warn the teacher.
 
-For a definition-only export, serialize `{version: 1, setupOnly: true, exam: setup}` without contextKey. Build setup from an explicit allowlist of id, name, categories, sections and empty scores `{}`. Copy only id, name, abbreviation, date, maxScore, categoryMaxima and questions per section. Copy only id, max and category per question. If setupOnly is true always discard incoming scores, even with a matching key. Show a normal success toast explaining that the setup was imported without results.
+For a definition-only export, serialize `{version: 1, setupOnly: true, exam: setup}` without contextKey. Build setup from an explicit allowlist of id, name, categories, sections, optional comments with templates, defaultId and empty choices, and empty scores `{}`. Copy only id, name, abbreviation, date, maxScore, categoryMaxima and questions per section. Copy only id, max and category per question. For foreign contexts clear both scores and comment choices but retain templates and defaultId. If setupOnly is true always discard incoming scores and choices, even with a matching key. Show a normal success toast explaining that the setup was imported without results.
 
 CSV uses UTF-8 BOM, semicolon separators, decimal commas, escaped quotes and spreadsheet formula protection. Prefix pupil names with the class and a middle dot when exporting multiple classes together. Include selected pupils, numbered raw results, section totals, maxima, dates, per-section category results and maxima, total, maximum, answered count and completion status. Preserve blank versus zero.
 
@@ -164,6 +174,10 @@ Build one shared class overview data function for the screen and `classWorkbook`
 2. Merge the title across row 1 and the context across row 2. Context shows group or class, exam name and pupil count. Use **Leerling** first and **Totaal** last. Show each score column's maximum on a second line. With **Subcategorieën tonen** on by default, merge each section heading across its categories in first occurrence order and its **Subtotaal**. Use rows 3 and 4 for headers. In compact mode use only row 3, with one converted score per section and the overall total. Hide category columns without changing totals or statistics.
 3. Freeze the name column and header rows at B5 for detailed or B4 for compact. Use landscape print layout, hidden gridlines, wrapped green headers, pale green subtotal and total emphasis, left-aligned pupil names and right-aligned scores. Use widths 36 for names and 19 for results. Insert a merged class heading per group only in **Alle**.
 4. Store completed scores as numbers including zero. Use text “—” for unanswered cells and text ending in “*” for partial scores. For each column with completed work, write formulas such as `ROUND(AVERAGE(B5:B12),4)` and `ROUND(MEDIAN(B5:B12),4)` over the actual data range with cached numeric results. Text rows are ignored. Show “—” for no completed results. Finish with **Volledig nagekeken** counts and a merged legend explaining missing and provisional results.
+
+### Comment workbook
+
+Create the separate **Vakcommentaar** sheet with title, exam name and frozen three-row header. Columns are Klas, Leerling, Gekozen tekst, Status and Vakcommentaar. Render the saved default for each pupil. Write text only for **Klaar**, leaving the final cell empty for **Onvolledig** and **Geen tekst gekozen**. Preserve line breaks, wrap long comments and reject text longer than 32,767 characters per cell.
 
 ## 3. Commands and acceptance checks
 
@@ -213,7 +227,7 @@ Create package.ps1 with the following equivalent packaging commands. Run it from
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$files = 'manifest.json','background.js','toolbar.js','bridge.js','core.js','excel.js','app.html','app.js','styles.css','README.md'
+$files = 'manifest.json','background.js','toolbar.js','bridge.js','core.js','comments.js','excel.js','app.html','app.js','styles.css','README.md'
 Compress-Archive -LiteralPath $files -DestinationPath .\SmartTeacher.zip -Force
 tar.exe -tf .\SmartTeacher.zip
 ```
@@ -227,11 +241,13 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 - Test sticky editor controls on a small screen, collapsed sections, category rename, fast entry, restart numbering and direct numeric Enter. Ensure ordinary typing never grades a pupil.
 - Seven questions worth 3 each with `h j k l m ù n` must produce 10,5/21 and seven answers. Check zero, blank, undo, attempts over the maximum, audio, X at the last pupil and toast expiry.
 - Test the conversion example above, a half-point boundary, missing values, hidden subcategories and even/odd medians. Completed scores 0, 4, 8, 10 give mean 5,5 and median 6.
-- Verify old backups and separate class records migrate without score loss. Check CSV and backup round trips and cross-context score removal. Confirm ZIP contains only the ten listed files including excel.js.
+- Verify old backups and separate class records migrate without score loss. Check CSV and backup round trips and cross-context score removal. Confirm ZIP contains only the eleven listed files including comments.js and excel.js.
 
 - Confirm the editor title is editable, cancellation restores the old title, and optional abbreviations survive reload and import. Verify shortcut hints disappear when quick entry stops. Confirm top-right toasts, distinct end and error tones, and no last-question sound on a rejected score.
 - With two classes scored, select just one. Cancel Exporteren and expect no download. Verify the setup JSON contains no context or pupil IDs. Restore the full backup into the original group and confirm both classes retain scores. Confirm CSV and XLSX contain only the selected class. Import a setup file carrying unexpected scores and verify no scores are restored.
 - Compare compact and detailed workbooks with Klasoverzicht for the same pupils. Check merged headings, maxima, class scope, formulas, zero versus missing, partial marks and statistics. Test column AA and names containing accents, XML characters and leading equals signs.
+
+- Check red score boundaries, sticky overview, comment placeholder validity after edits, template transfer without scores, and the comment workbook's three statuses. Test Dutch speech formatting and paused navigation with simulated speech.
 
 ## 4. Original user inputs by chat
 
@@ -260,6 +276,8 @@ The following archive preserves the project requests, including earlier wording 
 10. summarize all my commands and input in a separte subfolder "AIGEN" with markdown file of all the required commands to allow me in future to recreate the full application based on these commands (eg when a new AI model becomes available). Consider all commands and instructions from within this complete project "SmartschoolLeerkrachten"
 
 11. update the smartteacher.md to correspons with all latest changes and to cover all required instructions to re-create the complete plugin
+
+12. make sure the AIGEN/SmartTeacher.md file is automatically updated with every future change to the plugin
 
 ### Keep exam editor buttons visible
 
@@ -322,6 +340,42 @@ The following archive preserves the project requests, including earlier wording 
 29. instead of separate buttons backup and export, show a single button "Export" and next show a popup to allow the user to chose what data and which format should be exported. Each option should have a short description to explain what will be exported and which format it will be
 
 30. add an option to export the Klasoverzicht to Excel, using the same layout as on screen, including the average and median and respecting the option to show/hide subcategories, rename the button to "Exporteren"
+
+31. in Klasoverzicht, add option "Vakcommentaar". It should show a popup in which default comment can be defined. different comments could be saved to later on select which one should be stored in Smartschool. Allow placeholders to be added in the comment: studend firstname, actual score per section, max score per section, actual score per subcategory, max score per subcategory
+
+32. show the button "Vakcommentaar" next to the title "Klasoverzicht"
+
+33. add option in export vakcomments
+
+34. add vakcomment definitions in json export and import to copy full exam and comments in between class groups
+
+35. align the theme and color to smartschool site, change the background of the logo shown top right to same orange as used by smartschool
+
+36. when connected, the button "Verbinden" should be blue and show "Verbonden" and a refresh icon to show clicking on it will refresh the connection
+
+37. when many questions are listed for a studend, and while entering scores, make sure the box "Overzicht" remains visible/floats while scrolling down
+
+38. in "Overzicht" and Klasoverzicht, if the score for a section or category is less than 50%, show it in red
+
+39. total score too
+
+40. in popup "Vakcommentaar", add a button "Voorlezen". This should open a new popup which can read the comment per student, after each studen it should pause until enter is pressed to continue with the next student. The text to read should be based on the selected vakcommentaart
+
+41. add buttons to move in between studesn (previous, next). When reading number such as 16/20 it reads it as one six instead of "sixteen" and "/" should be read as "on" (in dutch op) to get "sixteen on twenty" (nl "zestien op twintig")
+
+42. in dropdown of vakcomment, add option of total actual and max score placeholders, move the button "Tekst opslaan" to be shown next to "Verwijderen"
+
+43. in the "Voorlezen" popup, show a button Play, Pause, previous and next. When the popup opens, it should be in status "Paused", With Previuos and next it should be possible to quickly navigate in between the studends without the reading start.
+
+44. add an icon in the button "Voorlezen", keep the text shown too. The button "Kopiëren" kan be integrated on hover of the example shown. Add icons in the buttons "vorige" and "volgende" leerling, keep the text too. Combine the play an pause in a single button
+
+45. also add a copy all option in the "Commentaar" veld on mouse hover
+
+46. remove option "Tekst voor deze leerling", it makes it too complex
+
+47. next to button "invoegen" add button "Alle velden invoegen". It should add a default comment layout showing the name of the student and all it's sections, scores, max scores and subcategories scores and max scores in logical sequence
+
+48. if a section only has a single subcategory, there is no need to show this when adding all fields
 
 ### Convert exam to SmartTeacher JSON
 

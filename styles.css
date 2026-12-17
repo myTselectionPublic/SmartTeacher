@@ -70,7 +70,23 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 #comment-body{display:block;width:100%;margin:7px 0 12px;padding:12px;border:1px solid var(--border);border-radius:7px;resize:vertical;font:400 14px/1.5 "Segoe UI",sans-serif}
 .comment-preview{border-top:1px solid var(--border);margin-top:20px}
 #preview-label{flex:1;align-self:center;overflow-wrap:anywhere}
-#comment-output{background:#edf5fc;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;line-height:1.55}
+.with-icon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.with-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#reader-play{min-width:120px}
+#reader-play svg{fill:currentColor;stroke:none}
+.copy-field{position:relative}
+.copy-field>button{position:absolute;top:8px;right:8px;width:38px;padding:0}
+#comment-body{padding-right:56px}
+#comment-copy-all{right:22px}
+@media(hover:hover){
+  .copy-field:not(:hover):not(:focus-within)>button{opacity:0;pointer-events:none}
+}
+#reader{max-width:620px;overflow-wrap:anywhere}
+#reader .dialog-actions{flex-wrap:wrap}
+#reader-status{color:var(--accent);line-height:1.5}
+#reader-text{font-size:17px;max-height:40vh;overflow:auto}
+#comment-output,#reader-text{background:#edf5fc;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;line-height:1.55}
+#comment-output{padding-right:56px;min-height:56px}
 #comment-status{font-size:13px;color:var(--accent);margin-bottom:0}
 #export-dialog{max-width:560px;padding:clamp(16px,4vw,28px)}
 #export-dialog .dialog-heading{margin:0}

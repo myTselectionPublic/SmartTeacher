@@ -108,12 +108,13 @@ export function commentFields(exam) {
     add(prefix);
     for (const category of new Set(s.questions.map(q => q.category))) add(`${prefix} / ${category}`, category);
   });
+  fields.push({ token: '{{Totaalscore}}', key: 'scored' }, { token: '{{Totaalmaximum}}', key: 'max' });
   return fields;
 }
 
-export function selectedComment(data, studentId) {
+export function selectedComment(data) {
   if (!data) return;
-  return data.templates.find(t => t.id === data.choices[studentId]) ?? data.templates.find(t => t.id === data.defaultId);
+  return data.templates.find(t => t.id === data.defaultId);
 }
 export function previewComment(exam, student, template) {
   const fields = new Map(template.fields.map(field => [field.token, field]));
@@ -124,11 +125,13 @@ export function previewComment(exam, student, template) {
       return name.includes(',') ? name.slice(name.indexOf(',') + 1).trim() : name.split(/\s+/)[0];
     }
     const field = fields.get(token);
-    const section = field && exam.sections.find(s => s.id === field.sectionId);
-    if (section) {
-      const t = field.category === undefined ? sectionTotals(exam, student.id, section)
+    if (field) {
+      const section = exam.sections.find(s => s.id === field.sectionId);
+      const t = field.sectionId === undefined ? examTotals(exam, student.id)
+        : !section ? null
+        : field.category === undefined ? sectionTotals(exam, student.id, section)
         : categoryTotals(exam, student.id, field.category, section);
-      if (t.count && (field.key === 'max' || t.answered === t.count)) return fmt(t[field.key]);
+      if (t?.count && (field.key === 'max' || t.answered === t.count)) return fmt(t[field.key]);
     }
     incomplete = true;
     return token;

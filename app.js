@@ -755,7 +755,7 @@ $('import').onchange = event => run(async () => {
   const setupLabel = imported.comments?.templates.length ? 'Examenopbouw en vakcommentaar' : 'Examenopbouw';
   if (data.setupOnly) notice(`${setupLabel} als apart examen geïmporteerd, zonder scores.`);
   else if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');
-  else notice(`${setupLabel} als apart examen geïmporteerd. Scores en keuzes per leerling zijn niet overgenomen.`, 'warning');
+  else notice(`${setupLabel} als apart examen geïmporteerd. Scores zijn niet overgenomen.`, 'warning');
 });
 $('shortcuts').innerHTML = Object.entries(KEY_SCORES).map(([key, value]) => `<span class="shortcut"><kbd>${key}</kbd>${fmt(value)}</span>`).join('');
 $('shortcuts').insertAdjacentHTML('beforeend', '<span class="shortcut"><kbd>x</kbd>Volgende leerling</span>');
