@@ -177,6 +177,23 @@ try {
   await scaled.click('#edit-exam');
   assert.equal(await scaled.$eval('[data-section="1"][data-field="date"]', el => el.value), '2026-12-18');
   assert.equal(await scaled.$eval('[data-section="0"][data-field="maxScore"]', el => el.value), '10');
+  await scaled.setViewport({ width: 1024, height: 650 });
+  const categoryTop = () => scaled.$eval('#categories', el => el.getBoundingClientRect().top);
+  const initialTop = await categoryTop();
+  await scaled.click('#add-section');
+  await scaled.click('[data-quick="3"]');
+  await scaled.keyboard.type('nhajz');
+  await scaled.keyboard.type('kelamz');
+  await scaled.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
+  await scaled.keyboard.press('e');
+  assert.equal(await categoryTop(), initialTop);
+  assert.deepEqual(await scaled.$$eval('.edit-section:last-child .edit-question', rows =>
+    rows.map(row => [row.querySelector('input').valueAsNumber, row.querySelector('select').value])),
+    [[0.5, 'Taal hernoemd'], [1, 'Cultuur'], [1.5, 'Lectuur'], [2, 'Taal hernoemd'], [2.5, 'Cultuur'], [3, 'Lectuur']]);
+  await scaled.keyboard.press('Escape');
+  assert.equal(await scaled.$eval('#editor', el => el.open), true);
+  await scaled.keyboard.type('ha');
+  assert.equal(await scaled.$$eval('.edit-section:last-child .edit-question', rows => rows.length), 6);
   await scaled.click('#cancel-editor');
 
   // Test the connected UI, RPC arguments, class filtering and context isolation.

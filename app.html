@@ -23,9 +23,13 @@
     </main>
   </div>
   <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">← → vraag · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
-  <dialog id="editor"><form id="exam-form"><div class="dialog-body"><div class="dialog-heading"><div><p class="eyebrow">EXAMENOPBOUW</p><h2>Vragen instellen</h2></div><button type="button" id="close-editor" aria-label="Sluiten">✕</button></div><label>Naam van het examen<input id="edit-name" required></label><div class="category-editor">
-      <h2>Categorieën voor dit examen</h2>
-      <div id="categories"></div>
+  <dialog id="editor"><form id="exam-form">
+    <div class="editor-header">
+      <div class="dialog-heading"><h2>Vragen instellen</h2><button type="button" id="close-editor" aria-label="Sluiten">✕</button></div>
+      <div id="categories" role="group" aria-label="Categorieën en sneltoetsen"></div>
+    </div>
+    <div class="dialog-body"><label>Naam van het examen<input id="edit-name" required></label><div class="category-editor">
+      <h2>Categorieën beheren</h2>
       <div class="category-entry"><input id="category-name" placeholder="Nieuwe categorie" aria-label="Categorienaam"><button type="button" id="add-category">Toevoegen</button></div>
       <p id="category-error" role="alert"></p>
     </div>

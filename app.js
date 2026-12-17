@@ -341,6 +341,9 @@ $('add-category').onclick = commitCategory;
 $('category-name').onkeydown = event => {
   if (event.key === 'Enter') { event.preventDefault(); commitCategory(); }
 };
+const categoryKeys = 'azertyuiop';
+const maxKeys = Object.keys(KEY_SCORES).filter(key => KEY_SCORES[key] > 0);
+const maxLegend = maxKeys.map(key => `<kbd>${key}</kbd>${fmt(KEY_SCORES[key])}`).join(' &nbsp; ');
 function sectionSummary(s) {
   const count = s.questions.length;
   const max = s.maxScore ?? s.questions.reduce((sum, q) => sum + q.max, 0);
@@ -350,7 +353,7 @@ function sectionSummary(s) {
 function renderEditor() {
   const closed = new Set([...$('edit-sections').querySelectorAll('details:not([open])')].map(el => el.dataset.id));
   $('categories').innerHTML = draft.categories.map((name, i) =>
-    `<span><button type="button" data-index="${i}" data-action="rename" title="Hernoemen">${escape(name)} ✎</button><button type="button" data-index="${i}" aria-label="${escape(name)} verwijderen">×</button></span>`
+    `<span><button type="button" data-index="${i}" data-action="rename" title="Hernoemen">${categoryKeys[i] ? `<kbd>${categoryKeys[i].toUpperCase()}</kbd> ` : ''}${escape(name)} ✎</button><button type="button" data-index="${i}" aria-label="${escape(name)} verwijderen">×</button></span>`
   ).join('');
   const choices = current => draft.categories.map(c =>
     `<option value="${escape(c)}" ${c === current ? 'selected' : ''}>${escape(c)}</option>`
@@ -368,7 +371,14 @@ function renderEditor() {
         return `<label>Maximum ${escape(c)}<input type="number" min="0.5" step="0.5" data-section="${si}" data-category="${escape(c)}" value="${escape(maximum)}" placeholder="Som vragen (${fmt(sum)})"></label>`;
       }).join('')}</div>
       <p class="muted">Laat maxima leeg voor de som van de vragen. Ingestelde maxima rekenen de ruwe scores om en ronden naar boven af op 0,5 punt. Het examentotaal is de som van de omgerekende onderdelen.</p>
-      ${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}<button type="button" data-add-q="${si}">+ Vraag toevoegen</button></details>`;
+      ${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}
+      <div class="question-actions">
+        <button type="button" data-add-q="${si}">+ Vraag toevoegen</button>
+        <button type="button" data-quick="${si}" aria-pressed="false" aria-describedby="hint-${si}">Snelinvoer</button>
+        <div class="quick-hint" id="hint-${si}">Maximum ${maxLegend} &nbsp; → categorie via de letters bovenaan
+          <strong role="status"></strong>
+        </div>
+      </div></details>`;
   }).join('');
 }
 function removeQuestionScores(ids) { for (const scores of Object.values(draft.scores)) for (const id of ids) delete scores[id]; }
@@ -420,8 +430,46 @@ $('edit-sections').oninput = event => {
 function cleanCategoryMaxima(section) {
   if (section.categoryMaxima) section.categoryMaxima = Object.fromEntries(Object.entries(section.categoryMaxima).filter(([category]) => section.questions.some(q => q.category === category)));
 }
+function quickEntry(button, active, maximum) {
+  const section = draft.sections[button.dataset.quick];
+  button.setAttribute('aria-pressed', String(active));
+  button.textContent = active ? 'Stop snelinvoer' : 'Snelinvoer';
+  const status = button.parentElement.querySelector('[role="status"]');
+  if (maximum === undefined) delete button.dataset.maximum;
+  else button.dataset.maximum = maximum;
+  const prompt = maximum === undefined ? 'Kies het maximum' : `Maximum ${fmt(maximum)} · Kies de categorie`;
+  status.textContent = active ? `Vraag ${section.questions.length + 1} · ${prompt} · Esc om te stoppen` : '';
+  if (active) {
+    button.focus({ preventScroll: true });
+    button.parentElement.scrollIntoView({ block: 'nearest' });
+  }
+}
+$('edit-sections').addEventListener('focusout', event => {
+  if (event.target.matches('[data-quick][aria-pressed="true"]')) quickEntry(event.target, false);
+});
+$('edit-sections').onkeydown = event => {
+  const button = event.target;
+  if (!button.matches('[data-quick][aria-pressed="true"]') || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 'escape' || key === 'backspace') {
+    event.preventDefault();
+    quickEntry(button, key === 'backspace');
+    return;
+  }
+  if (key.length !== 1 || key === ' ') return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (maxKeys.includes(key)) return quickEntry(button, true, KEY_SCORES[key]);
+  const category = draft.categories[categoryKeys.indexOf(key)];
+  if (!category || !button.dataset.maximum) return;
+  const index = button.dataset.quick;
+  draft.sections[index].questions.push({ id: uid(), max: Number(button.dataset.maximum), category });
+  renderEditor();
+  quickEntry($('edit-sections').querySelector(`[data-quick="${index}"]`), true);
+};
 $('edit-sections').onclick = event => {
   const b = event.target.closest('button'); if (!b) return;
+  if (b.dataset.quick !== undefined) return quickEntry(b, b.getAttribute('aria-pressed') !== 'true');
   if (b.dataset.addQ !== undefined) {
     const s = draft.sections[Number(b.dataset.addQ)]; s.questions.push({ id: uid(), max: 3, category: s.questions.at(-1)?.category || draft.categories[0] });
   } else if (b.dataset.removeQ !== undefined) {
