@@ -64,24 +64,27 @@ try {
   assert.equal(await alerts(), 2);
   assert.match(await page.$eval('#notice.warning', el => el.textContent), /laatste leerling/);
   assert.equal(await page.$eval('.student.active', el => el.dataset.student), 'demo-4');
-  await page.type('#manual', 'abc');
-  await page.keyboard.press('Enter');
-  assert.equal(await alerts(), 3);
-  await page.keyboard.type('4');
-  await page.click('#manual-save');
-  assert.equal(await alerts(), 4);
-  assert.match(await page.$eval('#notice.error', el => el.textContent), /tussen 0 en 3/);
+  assert.equal(await page.$('.summary input'), null);
+  await page.keyboard.press('j');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Backspace');
   assert.equal(await page.$eval('.question.active', el => el.dataset.question), '0');
   assert.match(await page.$eval('#progress-label', el => el.textContent), /^0 van 12/);
   await page.click('[data-student="demo-0"]');
   await page.reload(); await page.waitForSelector('.question.active');
   assert.match(await page.$eval('#total', el => el.textContent), /10,5 \/ 36/);
   await page.click('#edit-exam'); await page.waitForSelector('#editor[open]');
+  await page.click('.edit-section summary');
+  assert.equal(await page.$eval('.edit-section', el => el.open), false);
+  assert.match(await page.$eval('.edit-section summary', el => el.textContent), /Taal.*4 vragen.*12 punten/);
   assert.equal(await page.$('[data-field="label"]'), null);
   assert.deepEqual(await page.$$eval('.edit-section', sections => sections.map(section => [...section.querySelectorAll('.sequence')].map(el => el.textContent))), Array.from({ length: 3 }, () => ['1', '2', '3', '4']));
   assert.deepEqual(await page.$$eval('#questions .section', sections => sections.map(section => [...section.querySelectorAll('.question-num')].map(el => el.textContent))), Array.from({ length: 3 }, () => ['01', '02', '03', '04']));
   await page.type('#category-name', 'Vertaling');
   await page.click('#add-category');
+  assert.deepEqual(await page.$$eval('.edit-section', els => els.map(el => el.open)), [false, true, true]);
+  await page.click('.edit-section summary');
+  assert.equal(await page.$eval('.edit-section', el => el.open), true);
   await page.select('.edit-question select', 'Vertaling');
   await page.click('#categories [data-action="rename"][data-index="3"]');
   await page.keyboard.press('End');
@@ -96,8 +99,8 @@ try {
   await page.click('#exam-form button[type="submit"]');
   assert.match(await page.$eval('#editor-error', el => el.textContent), /bestaande score/);
   await page.click('#cancel-editor');
-  await page.click('[data-question="0"]'); await page.click('#manual'); await page.type('#manual', '1,25'); await page.keyboard.press('Enter');
-  assert.match(await page.$eval('#total', el => el.textContent), /11,25 \/ 36/);
+  await page.click('[data-question="0"]'); await page.keyboard.press('j');
+  assert.match(await page.$eval('#total', el => el.textContent), /11 \/ 36/);
   await page.evaluate(() => document.activeElement.blur());
   await page.click('#edit-exam');
   await page.$eval('[data-q="0"][data-field="max"]', el => { el.value = '1.5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -120,7 +123,7 @@ try {
   });
   await page.click('#csv');
   const csv = await page.evaluate(() => window.testDownload.text());
-  assert.ok(csv.includes('"11,25"')); assert.ok(csv.includes('"Onvolledig"'));
+  assert.ok(csv.includes('"11"')); assert.ok(csv.includes('"Onvolledig"'));
   await page.click('#backup');
   const backup = await page.evaluate(() => window.testDownload.text());
   assert.ok(!backup.includes('"label"'));
@@ -132,7 +135,7 @@ try {
   }, backup);
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('inclusief scores'));
   assert.equal(await page.$$eval('#exam-select option', els => els.length), 2);
-  assert.match(await page.$eval('#total', el => el.textContent), /11,25/);
+  assert.match(await page.$eval('#total', el => el.textContent), /11/);
   await page.evaluate(content => {
     const data = JSON.parse(content); data.contextKey = 'different-context';
     const transfer = new DataTransfer(); transfer.items.add(new File([JSON.stringify(data)], 'template.json', { type: 'application/json' }));
@@ -146,6 +149,35 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.setViewport({ width: 1440, height: 1100 });
   if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH, fullPage: true });
+
+  // Dates and independent section/category scaling survive save, rename and reload.
+  const scaledContext = await browser.createIncognitoBrowserContext();
+  const scaled = await scaledContext.newPage();
+  scaled.on('pageerror', e => errors.push(e.message));
+  await scaled.goto(`${base}?demo=1`); await scaled.waitForSelector('.question.active');
+  await scaled.click('#edit-exam');
+  for (const [selector, value] of [
+    ['[data-section="0"][data-field="date"]', '2026-12-17'],
+    ['[data-section="1"][data-field="date"]', '2026-12-18'],
+    ['[data-section="0"][data-field="maxScore"]', '10'],
+    ['[data-section="1"][data-field="maxScore"]', '20'],
+    ['[data-section="0"][data-category="Taal"]', '5']
+  ]) await scaled.$eval(selector, (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+  await scaled.click('#categories [data-action="rename"][data-index="0"]');
+  await scaled.$eval('#category-name', el => { el.value = 'Taal hernoemd'; });
+  await scaled.click('#add-category');
+  assert.equal(await scaled.$eval('[data-section="0"][data-category="Taal hernoemd"]', el => el.value), '5');
+  await scaled.click('#exam-form button[type="submit"]');
+  await scaled.keyboard.press('j');
+  assert.match(await scaled.$eval('#total', el => el.textContent), /^1 \/ 42$/);
+  assert.match(await scaled.$eval('#category-totals', el => el.textContent), /Taal hernoemd0,5 \/ 5/);
+  assert.equal(await scaled.$eval('.section-date', el => el.textContent), '17/12/2026');
+  await scaled.reload(); await scaled.waitForSelector('.question.active');
+  assert.match(await scaled.$eval('#total', el => el.textContent), /^1 \/ 42$/);
+  await scaled.click('#edit-exam');
+  assert.equal(await scaled.$eval('[data-section="1"][data-field="date"]', el => el.value), '2026-12-18');
+  assert.equal(await scaled.$eval('[data-section="0"][data-field="maxScore"]', el => el.value), '10');
+  await scaled.click('#cancel-editor');
 
   // Test the connected UI, RPC arguments, class filtering and context isolation.
   const connected = await browser.newPage();
@@ -179,5 +211,5 @@ try {
   await connected.waitForFunction(() => document.querySelector('#report').disabled === false);
   assert.match(await connected.$eval('#total', el => el.textContent), /^0 \/ 3/);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, decimal entry, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
+  console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, keyboard clearing, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

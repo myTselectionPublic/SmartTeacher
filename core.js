@@ -57,6 +57,34 @@ export function setScore(exam, studentId, questionId, value) {
   exam.scores[studentId] ??= {};
   exam.scores[studentId][questionId] = value;
 }
+export function convertedTotals(raw, maximum) {
+  if (maximum === undefined) return raw;
+  const scaled = raw.max ? raw.scored / raw.max * maximum : 0;
+  const steps = scaled * 2;
+  const scored = Math.max(0, Math.min(maximum, Math.ceil(steps - Number.EPSILON * Math.max(1, steps) * 8) / 2));
+  return { ...raw, scored, max: maximum };
+}
+export function sectionTotals(exam, studentId, section) {
+  return convertedTotals(totals(exam, studentId, q => q.sectionId === section.id), section.maxScore);
+}
+export function categoryTotals(exam, studentId, category, section) {
+  if (!section) return exam.sections.reduce((sum, s) => {
+    const t = categoryTotals(exam, studentId, category, s);
+    return { scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
+  }, { scored: 0, max: 0, answered: 0, count: 0 });
+  const raw = totals(exam, studentId, q => q.sectionId === section.id && q.category === category);
+  const maximum = Object.hasOwn(section.categoryMaxima ?? {}, category) ? section.categoryMaxima[category] : undefined;
+  return raw.count ? convertedTotals(raw, maximum) : raw;
+}
+export function examTotals(exam, studentId) {
+  return exam.sections.reduce((sum, section) => {
+    const t = sectionTotals(exam, studentId, section);
+    return { scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
+  }, { scored: 0, max: 0, answered: 0, count: 0 });
+}
+function validateMaximum(value) {
+  if (value !== undefined && (!Number.isFinite(value) || value <= 0 || !Number.isInteger(value * 2))) throw new Error('Gebruik voor het omgerekende maximum een positief veelvoud van 0,5.');
+}
 export function validateExam(exam) {
   if (!exam || typeof exam.name !== 'string' || !exam.name.trim() || !Array.isArray(exam.sections) || !exam.sections.length || !exam.scores || typeof exam.scores !== 'object' || Array.isArray(exam.scores)) throw new Error('Ongeldig examenbestand.');
   // Legacy backups stored category names on individual questions only.
@@ -67,6 +95,16 @@ export function validateExam(exam) {
   for (const section of exam.sections) {
     if (!section || typeof section.id !== 'string' || ids.has(section.id) || typeof section.name !== 'string' || !section.name.trim() || !Array.isArray(section.questions)) throw new Error('Ongeldig onderdeel.');
     ids.add(section.id);
+    validateMaximum(section.maxScore);
+    if (section.maxScore !== undefined && !section.questions.length) throw new Error('Voeg vragen toe voordat je een onderdeelmaximum instelt.');
+    if (section.categoryMaxima !== undefined) {
+      if (!section.categoryMaxima || typeof section.categoryMaxima !== 'object' || Array.isArray(section.categoryMaxima)) throw new Error('Ongeldige categoriemaxima.');
+      for (const [category, maximum] of Object.entries(section.categoryMaxima)) {
+        if (!section.questions.some(q => q?.category === category)) throw new Error('Stel alleen een maximum in voor categorieën met vragen in dit onderdeel.');
+        validateMaximum(maximum);
+      }
+    }
+    if (section.date !== undefined && section.date !== '' && (typeof section.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(section.date) || !Number.isFinite(Date.parse(section.date)) || new Date(section.date).toISOString().slice(0, 10) !== section.date)) throw new Error('Kies een geldige datum voor elk onderdeel.');
     for (const q of section.questions) {
       if (!q || typeof q.id !== 'string' || ids.has(q.id) || typeof q.category !== 'string' || !q.category.trim() || !Number.isFinite(q.max) || q.max <= 0) throw new Error('Elke vraag heeft een unieke code, categorie en positief maximum nodig.');
       if (legacy && !categories.includes(q.category)) categories.push(q.category);
@@ -84,15 +122,18 @@ export function validateExam(exam) {
   return exam;
 }
 export function csvExport(exam, students) {
-  const qs = questions(exam), categories = [...new Set(qs.map(q => q.category))];
+  const qs = questions(exam);
+  const categoryGroups = exam.sections.flatMap(section => [...new Set(section.questions.map(q => q.category))].map(category => ({ section, category })));
   const row = cells => cells.map(v => `"${String(v).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`).join(';');
-  const headers = ['Leerling', ...qs.map((q, i) => `${q.sectionName} / ${i + 1} (/${fmt(q.max)})`), ...exam.sections.map(s => `Onderdeel: ${s.name}`), ...categories.map(c => `Categorie: ${c}`), 'Totaal', 'Maximum', 'Beantwoord', 'Status'];
+  const headers = ['Leerling', ...exam.sections.flatMap(s => s.questions.map((q, i) => `${s.name} / ${i + 1} (/${fmt(q.max)})`)),
+    ...exam.sections.flatMap(s => [`Onderdeel: ${s.name}`, `Maximum onderdeel: ${s.name}`, `Datum: ${s.name}`]),
+    ...categoryGroups.flatMap(({ section, category }) => [`Categorie: ${section.name} / ${category}`, `Maximum categorie: ${section.name} / ${category}`]), 'Totaal', 'Maximum', 'Beantwoord', 'Status'];
   const result = [row(headers)];
   for (const student of students) {
-    const t = totals(exam, student.id);
+    const t = examTotals(exam, student.id);
     result.push(row([student.name, ...qs.map(q => Object.hasOwn(exam.scores[student.id] ?? {}, q.id) ? fmt(exam.scores[student.id][q.id]) : ''),
-      ...exam.sections.map(s => fmt(totals(exam, student.id, q => q.sectionId === s.id).scored)),
-      ...categories.map(c => fmt(totals(exam, student.id, q => q.category === c).scored)), fmt(t.scored), fmt(t.max), `${t.answered}/${t.count}`, t.answered === t.count ? 'Volledig' : 'Onvolledig']));
+      ...exam.sections.flatMap(s => { const subtotal = sectionTotals(exam, student.id, s); return [fmt(subtotal.scored), fmt(subtotal.max), s.date ?? '']; }),
+      ...categoryGroups.flatMap(({ section, category }) => { const subtotal = categoryTotals(exam, student.id, category, section); return [fmt(subtotal.scored), fmt(subtotal.max)]; }), fmt(t.scored), fmt(t.max), `${t.answered}/${t.count}`, t.answered === t.count ? 'Volledig' : 'Onvolledig']));
   }
   return '\uFEFF' + result.join('\r\n');
 }

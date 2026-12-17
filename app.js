@@ -1,4 +1,4 @@
-import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, setScore, validateExam, csvExport } from './core.js';
+import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, setScore, validateExam, csvExport } from './core.js';
 
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
@@ -174,7 +174,7 @@ function selectStudent(id) {
   const qs = questions(exam()), scores = exam().scores[id] ?? {};
   const first = qs.findIndex(q => !Object.hasOwn(scores, q.id));
   if (first >= 0) questionIndex = first;
-  $('manual').value = ''; render();
+  render();
 }
 function renderStudents() {
   $('student-count').textContent = students.length;
@@ -192,7 +192,7 @@ function render() {
   $('empty').hidden = !!e && !!student;
   $('scoring').hidden = !e || !student;
   if (!e || !student) return;
-  const qs = questions(e), t = totals(e, studentId);
+  const qs = questions(e), t = examTotals(e, studentId);
   questionIndex = Math.max(0, Math.min(questionIndex, qs.length - 1));
   $('exam-title').textContent = `${chosen.className} / ${chosen.course} / ${e.name}`;
   $('student-name').textContent = student.name.replace(/^\d+\.\s*/, '');
@@ -202,14 +202,15 @@ function render() {
   $('progress-bar').style.width = `${t.count ? t.answered / t.count * 100 : 0}%`;
   let index = 0;
   $('questions').innerHTML = e.sections.map(s => {
-    const subtotal = totals(e, studentId, q => q.sectionId === s.id);
-    return `<section class="section"><div class="section-head"><span>${escape(s.name)}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map((q, qi) => {
+    const subtotal = sectionTotals(e, studentId, s);
+    const date = s.date ? `<small class="section-date">${escape(s.date.split('-').reverse().join('/'))}</small>` : '';
+    return `<section class="section"><div class="section-head"><span>${escape(s.name)}${date}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map((q, qi) => {
       const i = index++, value = e.scores[studentId]?.[q.id];
       return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(qi + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category)}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
     }).join('')}</section>`;
   }).join('');
-  $('section-totals').innerHTML = e.sections.map(s => summaryRow(s.name, totals(e, studentId, q => q.sectionId === s.id))).join('');
-  $('category-totals').innerHTML = [...new Set(qs.map(q => q.category))].map(c => summaryRow(c, totals(e, studentId, q => q.category === c))).join('');
+  $('section-totals').innerHTML = e.sections.map(s => summaryRow(s.name, sectionTotals(e, studentId, s))).join('');
+  $('category-totals').innerHTML = e.sections.map(s => `<div class="category-section"><strong>${escape(s.name)}</strong>${[...new Set(s.questions.map(q => q.category))].map(c => summaryRow(c, categoryTotals(e, studentId, c, s))).join('')}</div>`).join('');
   $('undo').disabled = !history.length;
   const si = students.findIndex(s => s.id === studentId);
   $('previous').disabled = si <= 0;
@@ -249,7 +250,7 @@ function recordScore(value) {
     const number = questionIndex + 1;
     const last = questionIndex === questions(e).length - 1;
     if (!last) questionIndex++;
-    $('manual').value = ''; persist(); render();
+    persist(); render();
     notice(last ? 'Laatste vraag ingevuld. Controleer het totaal en ga naar de volgende leerling.' : `Vraag ${number}: ${fmt(value)} punten. Volgende vraag geselecteerd.`);
     scrollQuestion();
   } catch (error) { soundAlert(error.message); }
@@ -310,6 +311,7 @@ $('categories').onclick = event => {
       $('category-error').textContent = 'Behoud minstens één categorie en wijs gebruikte categorieën eerst opnieuw toe.';
       return;
     }
+    for (const section of draft.sections) if (section.categoryMaxima) delete section.categoryMaxima[draft.categories[i]];
     draft.categories.splice(i, 1);
     renderEditor();
   }
@@ -324,6 +326,9 @@ function commitCategory() {
   else {
     const old = draft.categories[editingCategory];
     draft.categories[editingCategory] = name;
+    for (const section of draft.sections) if (Object.hasOwn(section.categoryMaxima ?? {}, old)) {
+      section.categoryMaxima = Object.fromEntries(Object.entries(section.categoryMaxima).map(([key, value]) => [key === old ? name : key, value]));
+    }
     for (const section of draft.sections) for (const q of section.questions) {
       if (q.category === old) q.category = name;
     }
@@ -336,14 +341,35 @@ $('add-category').onclick = commitCategory;
 $('category-name').onkeydown = event => {
   if (event.key === 'Enter') { event.preventDefault(); commitCategory(); }
 };
+function sectionSummary(s) {
+  const count = s.questions.length;
+  const max = s.maxScore ?? s.questions.reduce((sum, q) => sum + q.max, 0);
+  const date = s.date ? s.date.split('-').reverse().join('/') + ' · ' : '';
+  return `<strong>${escape(s.name.trim() || 'Naamloos onderdeel')}</strong><span>${escape(date)}${count} ${count === 1 ? 'vraag' : 'vragen'} · ${fmt(max)} punten</span>`;
+}
 function renderEditor() {
+  const closed = new Set([...$('edit-sections').querySelectorAll('details:not([open])')].map(el => el.dataset.id));
   $('categories').innerHTML = draft.categories.map((name, i) =>
     `<span><button type="button" data-index="${i}" data-action="rename" title="Hernoemen">${escape(name)} ✎</button><button type="button" data-index="${i}" aria-label="${escape(name)} verwijderen">×</button></span>`
   ).join('');
   const choices = current => draft.categories.map(c =>
     `<option value="${escape(c)}" ${c === current ? 'selected' : ''}>${escape(c)}</option>`
   ).join('');
-  $('edit-sections').innerHTML = draft.sections.map((s, si) => `<section class="edit-section"><div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label><button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}<button type="button" data-add-q="${si}">+ Vraag toevoegen</button></section>`).join('');
+  $('edit-sections').innerHTML = draft.sections.map((s, si) => {
+    const raw = s.questions.reduce((sum, q) => sum + q.max, 0);
+    const categories = [...new Set(s.questions.map(q => q.category))];
+    return `<details class="edit-section" data-id="${escape(s.id)}" ${closed.has(s.id) ? '' : 'open'}>
+      <summary>${sectionSummary(s)}</summary>
+      <div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label><button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>
+      <div class="section-settings"><label>Datum<input type="date" data-section="${si}" data-field="date" value="${escape(s.date)}"></label><label>Maximum onderdeel<input type="number" min="0.5" step="0.5" data-section="${si}" data-field="maxScore" value="${escape(s.maxScore)}" placeholder="Som vragen (${fmt(raw)})"></label></div>
+      <div class="section-category-settings">${categories.map(c => {
+        const sum = s.questions.filter(q => q.category === c).reduce((total, q) => total + q.max, 0);
+        const maximum = Object.hasOwn(s.categoryMaxima ?? {}, c) ? s.categoryMaxima[c] : '';
+        return `<label>Maximum ${escape(c)}<input type="number" min="0.5" step="0.5" data-section="${si}" data-category="${escape(c)}" value="${escape(maximum)}" placeholder="Som vragen (${fmt(sum)})"></label>`;
+      }).join('')}</div>
+      <p class="muted">Laat maxima leeg voor de som van de vragen. Ingestelde maxima rekenen de ruwe scores om en ronden naar boven af op 0,5 punt. Het examentotaal is de som van de omgerekende onderdelen.</p>
+      ${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}<button type="button" data-add-q="${si}">+ Vraag toevoegen</button></details>`;
+  }).join('');
 }
 function removeQuestionScores(ids) { for (const scores of Object.values(draft.scores)) for (const id of ids) delete scores[id]; }
 async function demoMode() {
@@ -366,29 +392,34 @@ $('demo').onclick = () => run(demoMode);
 for (const [id, fn] of [['direction', loadDirection], ['class', loadClass], ['course', loadCourse], ['report', loadReport]]) $(id).onchange = () => run(async () => { if (!demo) await fn(); });
 $('students').onclick = event => { const b = event.target.closest('[data-student]'); if (b && !busy && exam()) selectStudent(b.dataset.student); };
 $('search').oninput = renderStudents;
-$('questions').onclick = event => { const b = event.target.closest('[data-question]'); if (b) { questionIndex = Number(b.dataset.question); $('manual').value = ''; render(); } };
+$('questions').onclick = event => { const b = event.target.closest('[data-question]'); if (b) { questionIndex = Number(b.dataset.question); render(); } };
 $('previous').onclick = () => navigateStudent(-1); $('next').onclick = () => navigateStudent(1);
-$('manual-save').onclick = () => {
-  const raw = $('manual').value.trim().replace(',', '.');
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) {
-    soundAlert('Voer een geldige numerieke score in.');
-    $('manual').select();
-    return;
-  }
-  recordScore(Number(raw));
-};
-$('manual').onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); $('manual-save').click(); } };
-$('clear-score').onclick = clearScore; $('undo').onclick = undo;
+$('undo').onclick = undo;
 $('exam-select').onchange = () => { db.selected = $('exam-select').value; history = []; questionIndex = 0; persist(); render(); };
 $('new-exam').onclick = () => { const e = makeExam(); db.exams.push(e); db.selected = e.id; history = []; persist(); render(); openEditor(); };
 $('edit-exam').onclick = openEditor;
 for (const id of ['close-editor', 'cancel-editor']) $(id).onclick = () => $('editor').close();
 $('add-section').onclick = () => { draft.sections.push({ id: uid(), name: 'Nieuw onderdeel', questions: [] }); renderEditor(); };
+$('edit-sections').addEventListener('invalid', event => {
+  event.target.closest('details').open = true;
+}, true);
 $('edit-sections').oninput = event => {
-  const { section, q, field } = event.target.dataset; if (!field) return;
+  const { section, q, field, category } = event.target.dataset;
+  if (category !== undefined) {
+    const target = draft.sections[Number(section)];
+    target.categoryMaxima = Object.fromEntries([...Object.entries(target.categoryMaxima ?? {}).filter(([key]) => key !== category), ...(event.target.value === '' ? [] : [[category, Number(event.target.value)]])]);
+    return;
+  }
+  if (!field) return;
   const target = q === undefined ? draft.sections[Number(section)] : draft.sections[Number(section)].questions[Number(q)];
-  target[field] = field === 'max' ? Number(event.target.value) : event.target.value;
+  if (field === 'maxScore' && event.target.value === '') delete target.maxScore;
+  else target[field] = field === 'max' || field === 'maxScore' ? Number(event.target.value) : event.target.value;
+  if (field === 'category') { cleanCategoryMaxima(draft.sections[Number(section)]); renderEditor(); }
+  else event.target.closest('details').querySelector('summary').innerHTML = sectionSummary(draft.sections[section]);
 };
+function cleanCategoryMaxima(section) {
+  if (section.categoryMaxima) section.categoryMaxima = Object.fromEntries(Object.entries(section.categoryMaxima).filter(([category]) => section.questions.some(q => q.category === category)));
+}
 $('edit-sections').onclick = event => {
   const b = event.target.closest('button'); if (!b) return;
   if (b.dataset.addQ !== undefined) {
@@ -396,7 +427,7 @@ $('edit-sections').onclick = event => {
   } else if (b.dataset.removeQ !== undefined) {
     const s = draft.sections[Number(b.dataset.section)], q = s.questions[Number(b.dataset.removeQ)];
     if (Object.values(draft.scores).some(scores => Object.hasOwn(scores, q.id)) && !confirm('Deze vraag heeft scores. Wil je de vraag en die scores verwijderen?')) return;
-    removeQuestionScores([q.id]); s.questions.splice(Number(b.dataset.removeQ), 1);
+    removeQuestionScores([q.id]); s.questions.splice(Number(b.dataset.removeQ), 1); cleanCategoryMaxima(s);
   } else if (b.dataset.removeSection !== undefined) {
     const s = draft.sections[Number(b.dataset.removeSection)];
     if (s.questions.length && !confirm('Wil je dit onderdeel, alle vragen en bijbehorende scores verwijderen?')) return;

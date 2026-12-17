@@ -1,6 +1,69 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, setScore, validateExam, csvExport } from '../core.js';
+import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, setScore, validateExam, csvExport } from '../core.js';
+
+test('converted scores round upward to half points without floating point boundary errors', () => {
+  const raw = { scored: 7, max: 12, answered: 3, count: 4 };
+  assert.deepEqual(convertedTotals(raw, 10), { ...raw, scored: 6, max: 10 });
+  assert.deepEqual(convertedTotals(raw), raw);
+  for (const [scored, max, target, expected] of [[0, 3, 10, 0], [3, 3, 10, 10], [0.07, 0.1, 5, 3.5], [1.01, 10, 5, 1], [1, 3, 2, 1]]) {
+    assert.equal(convertedTotals({ ...raw, scored, max }, target).scored, expected);
+  }
+});
+
+test('section and category conversions stay independent and exam totals sum converted sections', () => {
+  const e = newExam();
+  e.sections = [
+    { id: 's1', name: 'Deel 1', date: '2026-12-17', maxScore: 10, categoryMaxima: { Taal: 5 }, questions: [{ id: 'q1', category: 'Taal', max: 12 }] },
+    { id: 's2', name: 'Deel 2', date: '2026-12-18', maxScore: 20, categoryMaxima: { Taal: 10 }, questions: [{ id: 'q2', category: 'Taal', max: 8 }] }
+  ];
+  setScore(e, 'alice', 'q1', 7); setScore(e, 'alice', 'q2', 3);
+  validateExam(e);
+  assert.equal(sectionTotals(e, 'alice', e.sections[0]).scored, 6);
+  assert.equal(categoryTotals(e, 'alice', 'Taal', e.sections[0]).scored, 3);
+  assert.equal(categoryTotals(e, 'alice', 'Taal', e.sections[1]).scored, 4);
+  assert.deepEqual(examTotals(e, 'alice'), { scored: 13.5, max: 30, answered: 2, count: 2 });
+  assert.deepEqual(examTotals(e, 'bob'), { scored: 0, max: 30, answered: 0, count: 2 });
+  assert.equal(totals(e, 'alice').scored, 10);
+  const restored = validateExam(JSON.parse(JSON.stringify(e)));
+  assert.equal(restored.sections[1].date, '2026-12-18');
+  assert.equal(categoryTotals(restored, 'alice', 'Taal', restored.sections[1]).max, 10);
+  const csv = csvExport(e, [{ id: 'alice', name: 'Alice' }]);
+  assert.ok(csv.includes('"6";"10";"2026-12-17";"7,5";"20";"2026-12-18"'));
+  assert.ok(csv.includes('"3";"5";"4";"10";"13,5";"30"'));
+});
+
+test('optional dates and maxima validate and old exams retain their original totals', () => {
+  const e = newExam(), s = e.sections[0];
+  setScore(e, 'alice', s.questions[0].id, 1.25);
+  assert.deepEqual(examTotals(e, 'alice'), totals(e, 'alice'));
+  for (const value of [0, -1, 1.2, NaN, Infinity, '10', null]) {
+    s.maxScore = value;
+    assert.throws(() => validateExam(e));
+    delete s.maxScore;
+    s.categoryMaxima = { Taal: value };
+    assert.throws(() => validateExam(e));
+    delete s.categoryMaxima;
+  }
+  for (const date of ['2026-02-30', '2026-13-01', '17/12/2026', 123]) {
+    s.date = date; assert.throws(() => validateExam(e));
+  }
+  s.date = '2028-02-29'; validateExam(e);
+  s.date = ''; validateExam(e);
+  s.categoryMaxima = { Unused: 5 }; assert.throws(() => validateExam(e));
+});
+
+test('category conversion uses only matching questions within the chosen section', () => {
+  const e = newExam();
+  e.sections = [{ id: 's', name: 'Gemengd', maxScore: 20, categoryMaxima: { Taal: 5, Cultuur: 10 }, questions: [
+    { id: 'language', category: 'Taal', max: 4 }, { id: 'culture', category: 'Cultuur', max: 6 }
+  ] }];
+  setScore(e, 'alice', 'language', 2); setScore(e, 'alice', 'culture', 1);
+  validateExam(e);
+  assert.deepEqual(categoryTotals(e, 'alice', 'Taal', e.sections[0]), { scored: 2.5, max: 5, answered: 1, count: 1 });
+  assert.deepEqual(categoryTotals(e, 'alice', 'Cultuur', e.sections[0]), { scored: 2, max: 10, answered: 1, count: 1 });
+  assert.deepEqual(examTotals(e, 'alice'), { scored: 6, max: 20, answered: 2, count: 2 });
+});
 
 test('all seven exact AZERTY scores, zero, rejection and section/category totals', () => {
   assert.deepEqual(Object.values(KEY_SCORES), [.5, 1, 1.5, 2, 2.5, 3, 0]);
