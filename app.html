@@ -43,7 +43,7 @@
       </section>
     </main>
   </div>
-  <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">Getal + Enter · Esc annuleren · ← → vraag · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
+  <footer><span class="keyboard-label">AZERTY SNELINVOER</span><div id="shortcuts"></div><span class="footer-hint">Getal + Enter · Esc annuleren · ↑ ↓ ← → navigeren · Backspace wissen · Ctrl+Z ongedaan</span><span id="save-status" role="status">Lokaal opgeslagen</span></footer>
   <dialog id="comment-dialog" aria-labelledby="comment-title">
     <div class="dialog-heading"><h2 id="comment-title">Vakcommentaar</h2><button id="comment-close" aria-label="Sluiten">✕</button></div>
     <p class="muted">De standaardtekst geldt voor alle leerlingen. Kies een leerling om de ingevulde tekst te bekijken en te kopiëren.</p>
@@ -132,7 +132,7 @@
       </button>
       <button id="csv" class="export-option">
         <strong>Resultaten per leerling</strong><span>CSV</span>
-        <small>Open in Excel om namen, scores per vraag, onderdeel en categorie, totalen en voortgang te bekijken. <b id="export-scope"></b></small>
+        <small>Open in Excel om namen, vraagscores, aftrek bij fouten, onderdeel- en categoriescores, totalen en voortgang te bekijken. <b id="export-scope"></b></small>
       </button>
     </form>
   </dialog>
@@ -144,8 +144,8 @@
       </div>
       <div id="categories" role="group" aria-label="Categorieën en sneltoetsen"></div>
     </div>
-    <div class="dialog-body"><div class="category-editor">
-      <h2>Categorieën beheren</h2>
+    <div class="dialog-body"><div class="category-editor" id="category-editor" hidden>
+      <h2>Subcategorieën beheren</h2>
       <div class="category-entry"><input id="category-name" placeholder="Nieuwe categorie" aria-label="Categorienaam"><button type="button" id="add-category">Toevoegen</button></div>
       <p id="category-error" role="alert"></p>
     </div>

@@ -9,6 +9,12 @@ Open je aangemelde Smartschool-tab, klik op SmartTeacher en kies richting/groep,
 
 Examens en scores blijven in dit browserprofiel. Maak regelmatig een volledige JSON-back-up via **Exporteren**. **Examenopbouw** bevat geen resultaten; CSV en Excel zijn rapporten. Voorlezen vereist een lokale Nederlandse systeemstem en kiest geen online terugvalstem. Zie [privacy en gegevens verwijderen](privacy.html).
 
+Kies in **Vragen instellen** per onderdeel de **Telwijze**. Bij **Score per vraag tellen** vul je per vraag een maximum en eventueel een subcategorie in. Bij **Fouten tellen** stel je alleen het onderdeelmaximum in. Met **h, j, k, l, m, ù** trek je telkens **0,5, 1, 1,5, 2, 2,5 of 3** punten af, tot minimaal nul. Je kunt ook een positief getal typen, bijvoorbeeld **1,25** of **4.5**, met maximaal vier decimalen. Druk op **Enter** om de aftrek toe te voegen en meteen de volgende fout in te voeren. Met **Ctrl+Z** maak je de laatste stap ongedaan. Druk op **Tab** of **spatie** om af te ronden en naar het volgende onderdeel te gaan. Doe dit ook zonder fouten om het maximum toe te kennen.
+
+Onder **Fouten tellen** zie je elke aftrek apart. Klik op een bedrag om alleen die fout te verwijderen. **Ctrl+Z** zet de fout terug. Bij oudere resultaten zie je de eerder opgeslagen totale aftrek als één bedrag.
+
+**Nieuw examen** opent een leeg ontwerp. Kies **Onderdeel toevoegen** en vul de naam in. Standaard voegt elke maximumtoets bij **Snelinvoer** meteen een vraag toe. Vink **Subcategorieën gebruiken** aan voor de onderdelen waarin elke vraag een subcategorie nodig heeft. Bovenaan verschijnt dan **Subcategorieën beheren**. Alleen in die onderdelen druk je na het maximum op de categorieletter. Het examen wordt pas bewaard wanneer je **Examen opslaan** kiest.
+
 ## Updates en overstappen naar de Web Store
 
 Exporteer vóór een update alle belangrijke examens als volledige JSON-back-up. Werk een uitgepakte installatie bij in dezelfde map en klik op **Opnieuw laden**. Een Web Store-installatie kan een ander extensie-ID hebben en deelt dan geen opslag met de uitgepakte installatie. Bewaar de oude installatie tot je in dezelfde Smartschool-context je back-ups hebt geïmporteerd en gecontroleerd. Een andere school-/leerkracht-/rapportcontext importeert alleen de opbouw en wist scores uit die import; het origineel blijft bestaan. Sla bewaarde exports veilig op.
@@ -24,6 +30,7 @@ node tests/browser.mjs
 node tests/extension.mjs
 npm run store:assets
 .\package.ps1
+npm run release:verify
 ```
 
 Optioneel: stel `PUPPETEER_MODULE` in op een bestaande installatie en `BROWSER_PATH` op een geschikte Chromium-/Edge-browser. Voor een bestaande browser kun je vóór installatie `$env:PUPPETEER_SKIP_DOWNLOAD='true'` instellen. Browsertests gebruiken fictieve gegevens of onderschepte antwoorden; echte schooltoegang moet afzonderlijk worden gecontroleerd.

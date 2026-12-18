@@ -1,4 +1,4 @@
-import { KEY_SCORES, uid, fmt, plainText, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
+import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
 import { classWorkbook, commentWorkbook } from './excel.js';
@@ -17,7 +17,7 @@ if (session) {
   });
 }
 const params = new URLSearchParams(location.search);
-let source = Number(params.get('source')), teacher, origin, workyear, options = [], chosen, reports = [], students = [], evaluations = [];
+let source = Number(params.get('source')), teacher, origin, workyear, options = [], chosen, reports = [], students = [];
 let db = { exams: [], selected: null }, contextKey, studentId, questionIndex = 0, history = [], draft, demo = false, busy = false, saveChain = Promise.resolve(), saveRevision = 0;
 const exam = () => db.exams.find(e => e.id === db.selected);
 const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -189,12 +189,8 @@ async function loadCourse() {
   await loadReport();
 }
 async function loadReport() {
-  const report = selectedReport(); contextKey = null; evaluations = []; history = []; db = { exams: [], selected: null }; render();
+  const report = selectedReport(); contextKey = null; history = []; db = { exams: [], selected: null }; render();
   if (!report) { notice('Dit puntenboek bevat geen rapporten of periodes.', true); return; }
-  if (!demo && report.kind === 'period') {
-    const data = await rpc('getEvaluations', [report.rpcId, teacher, [chosen.courseID], chosen.groupID, 0, [chosen.modelID, chosen.groupID]]);
-    evaluations = (data?.head ?? []).filter(e => Number(e.evaltype) === 1 && !e.formula);
-  }
   const keyFor = classID => ['examenteller-v1', origin, teacher, workyear, chosen.modelID, chosen.groupID, classID, chosen.courseID, report.id].join('|');
   const key = keyFor(demo ? chosen.classID : 'all');
   const classes = new Map(courseClasses.map(o => [keyFor(o.classID), o.className]));
@@ -231,6 +227,7 @@ async function loadReport() {
   if (demo && !stored) {
     const e = newExam();
     e.name = 'Examen Latijn · december';
+    e.categories = ['Taal', 'Cultuur', 'Lectuur'];
     e.sections = ['Taal', 'Lectuur', 'Cultuur'].map(name => ({ id: uid(), name, questions: Array.from({ length: 4 }, () => ({ id: uid(), max: 3, category: name })) }));
     db = { exams: [e], selected: e.id };
     persist();
@@ -240,34 +237,36 @@ async function loadReport() {
   render();
   notice(demo ? 'Voorbeeldmodus · fictieve leerlingen. Je wijzigingen blijven apart van je Smartschool-gegevens.' : `${students.length} leerlingen geladen. Scores worden lokaal bewaard. Gebruik CSV voor je totalen; er worden geen punten naar Smartschool geschreven.`);
 }
-function makeExam() {
-  const e = newExam();
-  if (evaluations.length) e.sections = evaluations.map(v => ({
-    id: uid(), name: plainText(v.title), abbreviation: plainText(v.abbreviation ?? v.abbr ?? v.shortname ?? ''),
-    questions: [{ id: uid(), max: Math.min(3, Number(v.max) || 3), category: 'Taal' }]
-  }));
-  return e;
-}
 let viewingClass = false;
 function selectStudent(id) {
   viewingClass = false;
   studentId = id; questionIndex = 0;
-  const qs = questions(exam()), scores = exam().scores[id] ?? {};
-  const first = qs.findIndex(q => !Object.hasOwn(scores, q.id));
+  const qs = scoringItems(exam()), scores = exam().scores[id] ?? {};
+  const first = qs.findIndex(q => q.mode === 'mistakes' ? !scores[q.id]?.done : !Object.hasOwn(scores, q.id));
   if (first >= 0) questionIndex = first;
   render();
+  focusMistakes();
+}
+function focusMistakes() {
+  document.querySelector('.question.mistakes.active')?.focus({ preventScroll: true });
+}
+function progressUnit() {
+  return exam()?.sections.some(s => s.mode === 'mistakes') ? 'scores' : 'vragen';
 }
 function renderStudents() {
   $('student-count').textContent = students.length;
   const search = $('search').value.toLocaleLowerCase();
   const grouped = $('class').value === 'all';
+  const items = exam() ? scoringItems(exam()) : [];
   $('students').innerHTML = students.filter(s => studentLabel(s).toLocaleLowerCase().includes(search)).map((s, i, visible) => {
     const heading = grouped && (!i || visible[i - 1].classID !== s.classID)
       ? `<h3 class="student-class">${escape(s.className)}</h3>` : '';
-    const t = exam() ? totals(exam(), s.id) : { answered: 0, count: 0 };
+    const scores = exam()?.scores[s.id] ?? {};
+    const t = { count: items.length, answered: items.filter(item =>
+      item.mode === 'mistakes' ? scores[item.id]?.done : Object.hasOwn(scores, item.id)).length };
     const complete = t.count > 0 && t.answered === t.count;
     const active = !viewingClass && studentId === s.id;
-    return `${heading}<button class="student ${active ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${active}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} vragen</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
+    return `${heading}<button class="student ${active ? 'active' : ''}" data-student="${escape(s.id)}" aria-pressed="${active}"><span class="avatar">${escape(s.name.replace(/^\d+\.\s*/, '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join(''))}</span><span class="student-text"><strong>${escape(s.name)}</strong><small>${t.answered} / ${t.count} ${progressUnit()}</small></span>${complete ? '<span class="complete-dot" aria-label="Volledig">✓</span>' : ''}</button>`;
   }).join('');
 }
 // Keep headers sticky to the page unless the table needs horizontal scrolling.
@@ -284,7 +283,7 @@ function classOverviewData() {
   const e = exam();
   const detailed = $('show-categories').checked;
   const groups = e.sections.map(section => ({
-    section, label: sectionLabel(section), categories: detailed ? [...new Set(section.questions.map(q => q.category))] : []
+    section, label: sectionLabel(section), categories: detailed ? sectionCategories(section) : []
   }));
   const columns = groups.flatMap(({ section, categories }) => [
     ...categories.map(name => ({ name, score: id => categoryTotals(e, id, name, section) })),
@@ -307,7 +306,7 @@ function classOverviewData() {
 }
 function renderClassOverview() {
   const { detailed, groups, columns, rows, classes, stats, context, grouped } = classOverviewData();
-  const cell = t => !t.answered ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
+  const cell = t => !t.answered && !t.pending ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
     `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
   $('class-context').textContent = context;
@@ -338,7 +337,8 @@ $('show-class').onclick = event => {
 let pendingScore = '';
 function previewScore(text) {
   const row = document.querySelector('.question.active');
-  const score = row.querySelector('.question-score b');
+  const mistakes = row.classList.contains('mistakes');
+  const score = row.querySelector(mistakes ? '.question-category' : '.question-score b');
   if (!pendingScore) {
     score.dataset.original = score.textContent;
     row.focus({ preventScroll: true });
@@ -346,7 +346,7 @@ function previewScore(text) {
     scrollQuestion();
   }
   pendingScore = text;
-  score.textContent = text || score.dataset.original;
+  score.textContent = text && mistakes ? `Aftrek: −${text} · Enter om toe te voegen` : text || score.dataset.original;
   score.classList.toggle('pending-score', !!text);
   if (!text) row.onblur = null;
 }
@@ -362,11 +362,12 @@ function render() {
   $('show-class').setAttribute('aria-current', viewingClass ? 'page' : 'false');
   if (!e || !student) return;
   if (viewingClass) return renderClassOverview();
-  const qs = questions(e), t = examTotals(e, studentId);
+  const qs = scoringItems(e), t = examTotals(e, studentId);
   questionIndex = Math.max(0, Math.min(questionIndex, qs.length - 1));
+  showShortcuts(qs[questionIndex]?.mode === 'mistakes');
   $('exam-title').textContent = `${student.className ?? classLabel()} / ${chosen.course} / ${e.name}`;
   $('student-name').textContent = student.name.replace(/^\d+\.\s*/, '');
-  $('progress-label').textContent = `${t.answered} van ${t.count} vragen ingevoerd · ${selectedReport()?.name ?? ''}`;
+  $('progress-label').textContent = `${t.answered} van ${t.count} ${progressUnit()} ingevoerd · ${selectedReport()?.name ?? ''}`;
   $('total').textContent = `${fmt(t.scored)} / ${fmt(t.max)}`;
   $('total').classList.toggle('below-half', belowHalf(t));
   $('total-status').textContent = t.answered === t.count ? 'Volledig nagekeken' : 'Voorlopig totaal · nog niet volledig';
@@ -375,19 +376,38 @@ function render() {
   $('questions').innerHTML = e.sections.map(s => {
     const subtotal = sectionTotals(e, studentId, s);
     const date = s.date ? `<small class="section-date">${escape(s.date.split('-').reverse().join('/'))}</small>` : '';
-    return `<section class="section"><div class="section-head"><span>${escape(sectionLabel(s))}${date}</span><span>${fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>${s.questions.map((q, qi) => {
+    const scoreClass = belowHalf(subtotal) ? 'below-half' : '';
+    const header = `<div class="section-head"><span>${escape(sectionLabel(s))}${date}</span><span class="${scoreClass}">${s.mode === 'mistakes' && !subtotal.answered && !subtotal.pending ? '—' : fmt(subtotal.scored)} / ${fmt(subtotal.max)}</span></div>`;
+    if (s.mode === 'mistakes') {
+      const active = index === questionIndex, entry = e.scores[studentId]?.[s.id];
+      const itemIndex = index++;
+      const chips = entry?.deductions.map((amount, i) => {
+        const label = `Fout ${i + 1} verwijderen (${fmt(amount)} punten aftrek)`;
+        return `<button type="button" data-item="${itemIndex}" data-deduction="${i}" title="${label}" aria-label="${label}">−${fmt(amount)} <span aria-hidden="true">×</span></button>`;
+      }).join('');
+      return `<section class="section">${header}<button class="question mistakes ${active ? 'active' : ''}" data-question="${itemIndex}" aria-pressed="${active}">
+        <span class="question-label">Fouten tellen · ${fmt(entry?.deducted ?? 0)} punten aftrek
+          <span class="question-category">${entry?.done ? 'Afgerond' : 'Tab of spatie om af te ronden'}</span>
+        </span><span class="question-score ${scoreClass}"><b>${fmt(s.maxScore - (entry?.deducted ?? 0))}</b><em> / ${fmt(s.maxScore)}</em></span>
+      </button>${chips ? `<div class="deductions" role="group" aria-label="Fouten in ${escape(s.name)}">${chips}</div>` : ''}</section>`;
+    }
+    return `<section class="section">${header}${s.questions.map((q, qi) => {
       const i = index++, value = e.scores[studentId]?.[q.id];
-      return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(qi + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category)}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
+      return `<button class="question ${i === questionIndex ? 'active' : ''}" data-question="${i}" aria-pressed="${i === questionIndex}"><span class="question-num">${String(qi + 1).padStart(2, '0')}</span><span class="question-label">${escape(q.category || 'Vraag')}</span><span class="question-score"><b>${value === undefined ? '—' : fmt(value)}</b><em> / ${fmt(q.max)}</em></span></button>`;
     }).join('')}</section>`;
   }).join('');
   $('section-totals').innerHTML = e.sections.map(s => summaryRow(s.name, sectionTotals(e, studentId, s))).join('');
-  $('category-totals').innerHTML = e.sections.map(s => `<div class="category-section"><strong>${escape(s.name)}</strong>${[...new Set(s.questions.map(q => q.category))].map(c => summaryRow(c, categoryTotals(e, studentId, c, s))).join('')}</div>`).join('');
+  $('category-totals').innerHTML = e.sections.map(s => {
+    const categories = sectionCategories(s);
+    return categories.length ? `<div class="category-section"><strong>${escape(s.name)}</strong>${categories.map(c => summaryRow(c, categoryTotals(e, studentId, c, s))).join('')}</div>` : '';
+  }).join('');
   $('undo').disabled = !history.length;
+  $('category-totals').previousElementSibling.hidden = !$('category-totals').childElementCount;
   const si = students.findIndex(s => s.id === studentId);
   $('previous').disabled = si <= 0;
 }
 function belowHalf(t) {
-  return t.answered > 0 && t.scored < t.max / 2;
+  return (t.answered > 0 || t.pending) && t.scored < t.max / 2;
 }
 function summaryRow(name, t) { return `<div class="summary-row"><span>${escape(name)}</span><strong class="${belowHalf(t) ? 'below-half' : ''}">${fmt(t.scored)} / ${fmt(t.max)}</strong></div>`; }
 let alertAudio;
@@ -416,16 +436,39 @@ function playChime(first, second) {
     // Keep visual feedback available if the browser cannot initialise audio.
   }
 }
+function countMistakes(section, deduction) {
+  const e = exam(), previous = e.scores[studentId]?.[section.id];
+  const finish = deduction === undefined;
+  if (!finish && previous?.deducted === section.maxScore) {
+    if (pendingScore) previewScore('');
+    return notice('De score is al nul.');
+  }
+  if (!previous?.done || !finish) {
+    try { recordMistakes(e, studentId, section, deduction); }
+    catch (error) { return soundAlert(error.message); }
+    history.push({ examId: e.id, studentId, questionId: section.id, previous });
+    persist();
+  }
+  if (finish) {
+    if (questionIndex < scoringItems(e).length - 1) questionIndex++;
+    else {
+      playChime(660, 880);
+      notice('Laatste onderdeel afgerond. Controleer het totaal en ga naar de volgende leerling.');
+    }
+  }
+  render();
+  scrollQuestion();
+}
 function recordScore(value) {
   if (busy || $('editor').open || !exam() || !studentId) return;
-  const e = exam(), q = questions(e)[questionIndex];
+  const e = exam(), q = scoringItems(e)[questionIndex];
   if (!q) return;
   try {
     const previous = e.scores[studentId]?.[q.id];
     setScore(e, studentId, q.id, value);
     history.push({ examId: e.id, studentId, questionId: q.id, previous });
     const number = questionIndex + 1;
-    const last = questionIndex === questions(e).length - 1;
+    const last = questionIndex === scoringItems(e).length - 1;
     if (!last) questionIndex++;
     else playChime(660, 880);
     persist(); render();
@@ -435,10 +478,10 @@ function recordScore(value) {
 }
 function clearScore() {
   if (!exam() || !studentId || busy) return;
-  const q = questions(exam())[questionIndex], scores = exam().scores[studentId];
+  const q = scoringItems(exam())[questionIndex], scores = exam().scores[studentId];
   if (!q || !Object.hasOwn(scores ?? {}, q.id)) return;
   history.push({ examId: exam().id, studentId, questionId: q.id, previous: scores[q.id] });
-  delete scores[q.id]; persist(); render(); notice('Score gewist. De vraag is opnieuw onbeantwoord.');
+  delete scores[q.id]; persist(); render(); notice('Score gewist.');
 }
 function undo() {
   const action = history.pop(); if (!action) return;
@@ -447,8 +490,8 @@ function undo() {
   if (action.previous === undefined) delete e.scores[action.studentId][action.questionId];
   else e.scores[action.studentId][action.questionId] = action.previous;
   db.selected = e.id; studentId = action.studentId;
-  questionIndex = questions(e).findIndex(q => q.id === action.questionId);
-  persist(); render(); notice('Laatste wijziging ongedaan gemaakt.'); scrollQuestion();
+  questionIndex = scoringItems(e).findIndex(q => q.id === action.questionId);
+  persist(); render(); focusMistakes(); notice('Laatste wijziging ongedaan gemaakt.'); scrollQuestion();
 }
 const footer = document.querySelector('footer');
 new ResizeObserver(() => {
@@ -470,7 +513,18 @@ function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type })), a = document.createElement('a');
   a.href = url; a.download = name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-function openEditor() { if (!exam()) return; draft = structuredClone(exam()); resetCategory(); $('edit-name').value = draft.name; $('editor-error').textContent = ''; renderEditor(); $('editor').showModal(); }
+function openEditor(definition) {
+  draft = structuredClone(definition);
+  for (const section of draft.sections) {
+    section.useCategories ??= section.questions.some(q => q.category);
+  }
+  resetCategory();
+  $('edit-name').value = draft.name;
+  $('editor-error').textContent = '';
+  renderEditor();
+  $('editor').showModal();
+  $('editor').querySelector('.dialog-body').scrollTop = 0;
+}
 let editingCategory = -1;
 function resetCategory() {
   editingCategory = -1;
@@ -489,11 +543,14 @@ $('categories').onclick = event => {
     $('category-name').select();
     $('add-category').textContent = 'Hernoemen';
   } else {
-    if (draft.categories.length === 1 || questions(draft).some(q => q.category === draft.categories[i])) {
-      $('category-error').textContent = 'Behoud minstens één categorie en wijs gebruikte categorieën eerst opnieuw toe.';
+    if (draft.sections.some(s => s.useCategories && s.questions.some(q => q.category === draft.categories[i]))) {
+      $('category-error').textContent = 'Deze subcategorie is nog in gebruik. Wijs de vragen eerst aan een andere subcategorie toe.';
       return;
     }
-    for (const section of draft.sections) if (section.categoryMaxima) delete section.categoryMaxima[draft.categories[i]];
+    for (const section of draft.sections) {
+      if (section.categoryMaxima) delete section.categoryMaxima[draft.categories[i]];
+      for (const q of section.questions) if (q.category === draft.categories[i]) q.category = '';
+    }
     draft.categories.splice(i, 1);
     renderEditor();
   }
@@ -537,40 +594,63 @@ function sectionSummary(s) {
   const count = s.questions.length;
   const max = s.maxScore ?? s.questions.reduce((sum, q) => sum + q.max, 0);
   const date = s.date ? s.date.split('-').reverse().join('/') + ' · ' : '';
+  if (s.mode === 'mistakes') return `<strong>${escape(sectionLabel(s))}</strong><span>${escape(date)}Fouten tellen · ${s.maxScore ? fmt(max) + ' punten' : 'Kies een maximum'}</span>`;
   return `<strong>${escape(sectionLabel(s))}</strong><span>${escape(date)}${count} ${count === 1 ? 'vraag' : 'vragen'} · ${fmt(max)} punten</span>`;
 }
 function renderEditor() {
+  const manageCategories = draft.sections.some(s => s.useCategories);
+  $('category-editor').hidden = !manageCategories;
+  $('categories').hidden = !manageCategories;
+  if (!manageCategories) resetCategory();
   const closed = new Set([...$('edit-sections').querySelectorAll('details:not([open])')].map(el => el.dataset.id));
   $('categories').innerHTML = draft.categories.map((name, i) =>
     `<span><button type="button" data-index="${i}" data-action="rename" title="Hernoemen">${categoryKeys[i] ? `<kbd>${categoryKeys[i].toUpperCase()}</kbd> ` : ''}${escape(name)} ✎</button><button type="button" data-index="${i}" aria-label="${escape(name)} verwijderen">×</button></span>`
   ).join('');
-  const choices = current => draft.categories.map(c =>
+  const choices = current => '<option value="">Kies een subcategorie</option>' + draft.categories.map(c =>
     `<option value="${escape(c)}" ${c === current ? 'selected' : ''}>${escape(c)}</option>`
   ).join('');
   $('edit-sections').innerHTML = draft.sections.map((s, si) => {
     const raw = s.questions.reduce((sum, q) => sum + q.max, 0);
-    const categories = [...new Set(s.questions.map(q => q.category))];
+    const mistakes = s.mode === 'mistakes';
+    const needsCategories = s.useCategories && !draft.categories.length;
+    const categories = s.useCategories ? sectionCategories(s) : [];
     return `<details class="edit-section" data-id="${escape(s.id)}" ${closed.has(s.id) ? '' : 'open'}>
       <summary>${sectionSummary(s)}</summary>
-      <div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" required></label>
+      <div class="edit-section-top"><label>Onderdeel<input data-section="${si}" data-field="name" value="${escape(s.name)}" placeholder="Naam onderdeel" required></label>
         <label>Afkorting<input data-section="${si}" data-field="abbreviation" value="${escape(s.abbreviation)}"></label>
+        <label>Datum<input type="date" data-section="${si}" data-field="date" value="${escape(s.date)}"></label>
         <button type="button" class="remove" data-remove-section="${si}">Verwijder onderdeel</button></div>
-      <div class="section-settings"><label>Datum<input type="date" data-section="${si}" data-field="date" value="${escape(s.date)}"></label><label>Maximum onderdeel<input type="number" min="0.5" step="0.5" data-section="${si}" data-field="maxScore" value="${escape(s.maxScore)}" placeholder="Som vragen (${fmt(raw)})"></label></div>
+      <div class="section-settings">
+        <label>Telwijze<select data-section="${si}" data-field="mode">
+          <option value="questions">Score per vraag tellen</option>
+          <option value="mistakes" ${mistakes ? 'selected' : ''}>Fouten tellen</option>
+        </select></label>
+        <label>Maximum onderdeel<input type="number" min="0.5" step="0.5" data-section="${si}" data-field="maxScore" value="${escape(s.maxScore)}" ${mistakes ? 'required placeholder="Verplicht"' : `placeholder="Som vragen (${fmt(raw)})"`}></label>
+      </div>
+      ${mistakes ? '<p class="muted">Start bij het maximum. Trek punten af met h, j, k, l, m of ù. Rond af met Tab of spatie, ook bij een foutloos onderdeel.</p>' : `
+      <label class="use-categories"><input type="checkbox" data-section="${si}" data-field="useCategories" ${s.useCategories ? 'checked' : ''}> Subcategorieën gebruiken</label>
+      ${!s.useCategories && s.questions.some(q => q.category) ? '<p class="muted">Bij het opslaan vervallen de subcategorieën en hun maxima voor dit onderdeel. De vraagscores blijven behouden.</p>' : ''}
+      ${needsCategories ? '<p class="muted">Voeg bovenaan een subcategorie toe om die aan vragen toe te wijzen.</p>' : ''}
       <div class="section-category-settings">${categories.map(c => {
         const sum = s.questions.filter(q => q.category === c).reduce((total, q) => total + q.max, 0);
         const maximum = Object.hasOwn(s.categoryMaxima ?? {}, c) ? s.categoryMaxima[c] : '';
         return `<label>Maximum ${escape(c)}<input type="number" min="0.5" step="0.5" data-section="${si}" data-category="${escape(c)}" value="${escape(maximum)}" placeholder="Som vragen (${fmt(sum)})"></label>`;
       }).join('')}</div>
       <p class="muted">Laat maxima leeg voor de som van de vragen. Ingestelde maxima rekenen de ruwe scores om en ronden naar boven af op 0,5 punt. Het examentotaal is de som van de omgerekende onderdelen.</p>
-      ${s.questions.map((q, qi) => `<div class="edit-question"><strong class="sequence">${qi + 1}</strong><label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label><label>Categorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label><button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button></div>`).join('')}
+      ${s.questions.map((q, qi) => `<div class="edit-question">
+        <strong class="sequence">${qi + 1}</strong>
+        <label>Maximum<input data-section="${si}" data-q="${qi}" data-field="max" value="${escape(q.max)}" type="number" min="0.01" step="any" required></label>
+        ${s.useCategories ? `<label>Subcategorie<select data-section="${si}" data-q="${qi}" data-field="category" required>${choices(q.category)}</select></label>` : ''}
+        <button type="button" class="remove" data-remove-q="${qi}" data-section="${si}" aria-label="Vraag verwijderen">×</button>
+      </div>`).join('')}
       <div class="question-actions">
         <button type="button" data-add-q="${si}">+ Vraag toevoegen</button>
-        <button type="button" data-quick="${si}" aria-pressed="false" aria-describedby="quick-tip-${si}">Snelinvoer</button>
-        <div class="quick-hint" id="hint-${si}">Maximum ${maxLegend} &nbsp; → categorie via de letters bovenaan
+        <button type="button" data-quick="${si}" ${s.useCategories ? 'data-category-keys' : ''} ${needsCategories ? 'disabled' : ''} aria-pressed="false" aria-describedby="quick-tip-${si}">Snelinvoer</button>
+        <div class="quick-hint" id="hint-${si}">Maximum ${maxLegend} ${s.useCategories ? ' → categorie via de letters bovenaan' : ' · Eén toets per vraag'}
           <strong role="status"></strong>
         </div>
-        <span role="tooltip" id="quick-tip-${si}">Klik om te starten. Druk eerst op de toets voor het maximum en daarna op de categorieletter. Zo voegt J gevolgd door A een vraag van 1 punt toe aan de eerste categorie. Herhaal voor elke vraag. Druk op Esc om te stoppen.</span>
-      </div></details>`;
+        <span role="tooltip" id="quick-tip-${si}">Klik om te starten. ${s.useCategories ? 'Druk eerst op de toets voor het maximum en daarna op de categorieletter. Zo voegt J gevolgd door A een vraag van 1 punt toe aan de eerste categorie.' : 'Elke maximumtoets voegt direct een vraag zonder categorie toe.'} Herhaal voor elke vraag. Druk op Esc om te stoppen.</span>
+      </div>`}</details>`;
   }).join('');
 }
 function removeQuestionScores(ids) { for (const scores of Object.values(draft.scores)) for (const id of ids) delete scores[id]; }
@@ -594,12 +674,25 @@ for (const [id, fn] of [['direction', loadDirection], ['class', loadClass], ['co
 });
 $('students').onclick = event => { const b = event.target.closest('[data-student]'); if (b && !busy && exam()) selectStudent(b.dataset.student); };
 $('search').oninput = renderStudents;
-$('questions').onclick = event => { const b = event.target.closest('[data-question]'); if (b) { questionIndex = Number(b.dataset.question); render(); } };
+$('questions').onclick = event => {
+  const chip = event.target.closest('[data-deduction]');
+  if (chip && !busy) {
+    const e = exam(), section = scoringItems(e)[Number(chip.dataset.item)];
+    const previous = e.scores[studentId][section.id];
+    history.push({ examId: e.id, studentId, questionId: section.id, previous });
+    removeMistake(e, studentId, section, Number(chip.dataset.deduction));
+    persist();
+    render();
+    return;
+  }
+  const b = event.target.closest('[data-question]');
+  if (b) { questionIndex = Number(b.dataset.question); render(); }
+};
 $('previous').onclick = () => navigateStudent(-1); $('next').onclick = () => navigateStudent(1);
 $('undo').onclick = undo;
 $('exam-select').onchange = () => { db.selected = $('exam-select').value; history = []; questionIndex = 0; persist(); render(); };
-$('new-exam').onclick = () => { const e = makeExam(); db.exams.push(e); db.selected = e.id; history = []; persist(); render(); openEditor(); };
-$('edit-exam').onclick = openEditor;
+$('new-exam').onclick = () => openEditor(newExam());
+$('edit-exam').onclick = () => openEditor(exam());
 $('delete-exam').onclick = () => {
   const current = exam();
   if (!current || busy) return;
@@ -615,7 +708,11 @@ $('delete-exam').onclick = () => {
   notice(`Examen “${current.name}” verwijderd.`);
 };
 for (const id of ['close-editor', 'cancel-editor']) $(id).onclick = () => $('editor').close();
-$('add-section').onclick = () => { draft.sections.push({ id: uid(), name: 'Nieuw onderdeel', questions: [] }); renderEditor(); };
+$('add-section').onclick = () => {
+  draft.sections.push({ id: uid(), name: '', useCategories: false, questions: [] });
+  renderEditor();
+  $('edit-sections').querySelector('.edit-section:last-child [data-field="name"]').focus();
+};
 $('edit-sections').addEventListener('invalid', event => {
   event.target.closest('details').open = true;
 }, true);
@@ -628,6 +725,27 @@ $('edit-sections').oninput = event => {
   }
   if (!field) return;
   const target = q === undefined ? draft.sections[Number(section)] : draft.sections[Number(section)].questions[Number(q)];
+  if (field === 'useCategories') {
+    target.useCategories = event.target.checked;
+    renderEditor();
+    $('edit-sections').querySelector(`[data-section="${section}"][data-field="useCategories"]`).focus();
+    return;
+  }
+  if (field === 'mode') {
+    const ids = [target.id, ...target.questions.map(item => item.id)];
+    const scored = Object.values(draft.scores).some(scores => ids.some(id => Object.hasOwn(scores, id)));
+    if ((scored || target.questions.length) && !confirm('Bij het wijzigen van de telwijze vervallen de vragen, categoriemaxima en scores van dit onderdeel. Doorgaan?')) {
+      event.target.value = target.mode ?? 'questions';
+      return;
+    }
+    removeQuestionScores(ids);
+    target.questions = [];
+    target.useCategories = false;
+    delete target.categoryMaxima;
+    target.mode = event.target.value;
+    renderEditor();
+    return;
+  }
   if (field === 'maxScore' && event.target.value === '') delete target.maxScore;
   else target[field] = field === 'max' || field === 'maxScore' ? Number(event.target.value) : event.target.value;
   if (field === 'category') { cleanCategoryMaxima(draft.sections[Number(section)]); renderEditor(); }
@@ -666,11 +784,12 @@ $('edit-sections').onkeydown = event => {
   if (key.length !== 1 || key === ' ') return;
   event.preventDefault();
   if (event.repeat) return;
-  if (maxKeys.includes(key)) return quickEntry(button, true, KEY_SCORES[key]);
-  const category = draft.categories[categoryKeys.indexOf(key)];
-  if (!category || !button.dataset.maximum) return;
+  const isMaximum = maxKeys.includes(key);
+  if (isMaximum && draft.sections[button.dataset.quick].useCategories) return quickEntry(button, true, KEY_SCORES[key]);
+  const category = isMaximum ? '' : draft.categories[categoryKeys.indexOf(key)];
+  if (!isMaximum && (!category || !button.dataset.maximum)) return;
   const index = button.dataset.quick;
-  draft.sections[index].questions.push({ id: uid(), max: Number(button.dataset.maximum), category });
+  draft.sections[index].questions.push({ id: uid(), max: isMaximum ? KEY_SCORES[key] : Number(button.dataset.maximum), category });
   renderEditor();
   quickEntry($('edit-sections').querySelector(`[data-quick="${index}"]`), true);
 };
@@ -678,15 +797,16 @@ $('edit-sections').onclick = event => {
   const b = event.target.closest('button'); if (!b) return;
   if (b.dataset.quick !== undefined) return quickEntry(b, b.getAttribute('aria-pressed') !== 'true');
   if (b.dataset.addQ !== undefined) {
-    const s = draft.sections[Number(b.dataset.addQ)]; s.questions.push({ id: uid(), max: 3, category: s.questions.at(-1)?.category || draft.categories[0] });
+    const s = draft.sections[Number(b.dataset.addQ)];
+    s.questions.push({ id: uid(), max: 3, category: s.useCategories ? s.questions.at(-1)?.category ?? '' : '' });
   } else if (b.dataset.removeQ !== undefined) {
     const s = draft.sections[Number(b.dataset.section)], q = s.questions[Number(b.dataset.removeQ)];
     if (Object.values(draft.scores).some(scores => Object.hasOwn(scores, q.id)) && !confirm('Deze vraag heeft scores. Wil je de vraag en die scores verwijderen?')) return;
     removeQuestionScores([q.id]); s.questions.splice(Number(b.dataset.removeQ), 1); cleanCategoryMaxima(s);
   } else if (b.dataset.removeSection !== undefined) {
     const s = draft.sections[Number(b.dataset.removeSection)];
-    if (s.questions.length && !confirm('Wil je dit onderdeel, alle vragen en bijbehorende scores verwijderen?')) return;
-    removeQuestionScores(s.questions.map(q => q.id)); draft.sections.splice(Number(b.dataset.removeSection), 1);
+    if ((s.questions.length || s.mode === 'mistakes') && !confirm('Wil je dit onderdeel, alle vragen en bijbehorende scores verwijderen?')) return;
+    removeQuestionScores([s.id, ...s.questions.map(q => q.id)]); draft.sections.splice(Number(b.dataset.removeSection), 1);
   }
   renderEditor();
 };
@@ -697,7 +817,22 @@ $('exam-form').onsubmit = event => {
     s.name = s.name.trim();
     if (s.abbreviation) s.abbreviation = s.abbreviation.trim();
   }
-  try { validateExam(draft); db.exams[db.exams.findIndex(e => e.id === draft.id)] = draft; history = []; questionIndex = 0; persist(); $('editor').close(); render(); notice('Vragen opgeslagen. Selecteer een leerling en begin met nakijken.'); }
+  try {
+    if (!draft.sections.length) throw new Error('Voeg minstens één onderdeel toe.');
+    const saved = structuredClone(draft);
+    for (const section of saved.sections) {
+      if (section.useCategories) continue;
+      delete section.categoryMaxima;
+      for (const question of section.questions) question.category = '';
+    }
+    validateExam(saved);
+    const index = db.exams.findIndex(e => e.id === saved.id);
+    if (index < 0) db.exams.push(saved);
+    else db.exams[index] = saved;
+    db.selected = saved.id;
+    history = []; questionIndex = 0; persist(); $('editor').close(); render(); focusMistakes();
+    notice('Vragen opgeslagen. Selecteer een leerling en begin met nakijken.');
+  }
   catch (error) { $('editor-error').textContent = error.message; }
 };
 $('export').onclick = () => {
@@ -728,8 +863,8 @@ $('backup-setup').onclick = () => {
   const setup = {
     id, name, categories, scores: {},
     comments: comments && { templates: comments.templates, defaultId: comments.defaultId, choices: {} },
-    sections: sections.map(({ id, name, abbreviation, date, maxScore, categoryMaxima, questions }) => ({
-      id, name, abbreviation, date, maxScore, categoryMaxima,
+    sections: sections.map(({ id, name, abbreviation, date, mode, useCategories, maxScore, categoryMaxima, questions }) => ({
+      id, name, abbreviation, date, mode, useCategories, maxScore, categoryMaxima,
       questions: questions.map(({ id, max, category }) => ({ id, max, category }))
     }))
   };
@@ -757,15 +892,42 @@ $('import').onchange = event => run(async () => {
   else if (sameContext) notice('Back-up als apart examen geïmporteerd, inclusief scores.');
   else notice(`${setupLabel} als apart examen geïmporteerd. Scores zijn niet overgenomen.`, 'warning');
 });
-$('shortcuts').innerHTML = Object.entries(KEY_SCORES).map(([key, value]) => `<span class="shortcut"><kbd>${key}</kbd>${fmt(value)}</span>`).join('');
-$('shortcuts').insertAdjacentHTML('beforeend', '<span class="shortcut"><kbd>x</kbd>Volgende leerling</span>');
+const footerHint = document.querySelector('.footer-hint'), normalHint = footerHint.textContent;
+function showShortcuts(mistakes) {
+  const keys = mistakes ? maxKeys : Object.keys(KEY_SCORES);
+  $('shortcuts').innerHTML = keys.map(key => `<span class="shortcut"><kbd>${key}</kbd>${mistakes ? '−' : ''}${fmt(KEY_SCORES[key])}</span>`).join('')
+    + '<span class="shortcut"><kbd>x</kbd>Volgende leerling</span>';
+  footerHint.textContent = mistakes ? 'Getal + Enter aftrekken · ↑ ↓ navigeren · Tab of spatie afronden · Ctrl+Z ongedaan' : normalHint;
+}
+showShortcuts(false);
 document.addEventListener('keydown', event => {
   if (viewingClass) return;
   if (event.isComposing || event.repeat || busy || document.querySelector('dialog[open]') || !exam() || !studentId || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); return; }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const items = scoringItems(exam()), active = items[questionIndex];
+  if (!event.shiftKey && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+    event.preventDefault();
+    const next = questionIndex + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1);
+    if (!items[next]) return;
+    questionIndex = next;
+    render();
+    scrollQuestion();
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if (active?.mode === 'mistakes' && !event.shiftKey) {
+    if (maxKeys.includes(key)) {
+      event.preventDefault();
+      return countMistakes(active, KEY_SCORES[key]);
+    }
+    if (['Tab', ' '].includes(event.key) && (event.target === document.body || event.target.closest('.question.active'))) {
+      event.preventDefault();
+      return countMistakes(active);
+    }
+  }
   // AZERTY keyboards use Shift for the number row.
-  if (/^[0-9.,]$/.test(event.key)) {
+  if (active && /^[0-9.,]$/.test(event.key)) {
     event.preventDefault();
     const digit = event.key === '.' ? ',' : event.key;
     if (digit === ',' && pendingScore.includes(',')) return;
@@ -775,15 +937,16 @@ document.addEventListener('keydown', event => {
   if (event.shiftKey) return;
   if (pendingScore && ['Enter', 'Backspace', 'Delete', 'Escape'].includes(event.key)) {
     event.preventDefault();
-    if (event.key === 'Enter') recordScore(Number(pendingScore.replace(',', '.')));
-    else previewScore(event.key === 'Backspace' ? pendingScore.slice(0, -1) : '');
+    if (event.key === 'Enter') {
+      const value = Number(pendingScore.replace(',', '.'));
+      if (active?.mode === 'mistakes') countMistakes(active, value);
+      else recordScore(value);
+    } else previewScore(event.key === 'Backspace' ? pendingScore.slice(0, -1) : '');
     return;
   }
-  const key = event.key.toLowerCase();
-  if (Object.hasOwn(KEY_SCORES, key)) { event.preventDefault(); recordScore(KEY_SCORES[key]); }
+  if (active?.mode !== 'mistakes' && Object.hasOwn(KEY_SCORES, key)) { event.preventDefault(); recordScore(KEY_SCORES[key]); }
   else if (key === 'x') { event.preventDefault(); navigateStudent(1); }
   else if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); clearScore(); }
-  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); questionIndex += event.key === 'ArrowRight' ? 1 : -1; render(); scrollQuestion(); }
 });
 render();
 if (params.has('demo')) run(demoMode);

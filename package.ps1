@@ -4,6 +4,7 @@ $archivePath = Join-Path $PSScriptRoot 'SmartTeacher.zip'
 foreach ($file in $extensionFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $file) -PathType Leaf)) { throw "Missing release file: $file" }
 }
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (Test-Path -LiteralPath $archivePath) { Remove-Item -LiteralPath $archivePath }
 $archive = [System.IO.Compression.ZipFile]::Open($archivePath, [System.IO.Compression.ZipArchiveMode]::Create)

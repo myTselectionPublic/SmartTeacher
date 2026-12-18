@@ -1,7 +1,100 @@
-import { commentFields, previewComment } from '../core.js';
+import { commentFields, previewComment, recordMistakes, removeMistake, scoringItems } from '../core.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from '../core.js';
+
+function sampleExam() {
+  const exam = newExam();
+  exam.categories = ['Taal', 'Cultuur'];
+  exam.sections.push({ id: 's1', name: 'Taal', questions: [{ id: 'q1', max: 3, category: 'Taal' }] });
+  return exam;
+}
+
+test('new exams are blank and uncategorized questions count without creating categories', () => {
+  const exam = newExam();
+  assert.deepEqual(exam.categories, []);
+  assert.deepEqual(exam.sections, []);
+  exam.sections.push({ id: 's', name: 'A', questions: [{ id: 'a', max: 3 }] });
+  validateExam(exam);
+  setScore(exam, 'test', 'a', 2);
+  assert.equal(examTotals(exam, 'test').scored, 2);
+  assert.equal(commentFields(exam).some(f => f.category !== undefined), false);
+  assert.doesNotMatch(csvExport(exam, []), /Categorie:/);
+  exam.sections[0].questions[0].category = 'Unknown';
+  assert.throws(() => validateExam(exam), /categorie/);
+});
+
+test('subcategory requirements apply only to enabled sections and preserve legacy assignments', () => {
+  const e = sampleExam();
+  e.sections.push({ id: 'plain', name: 'B', useCategories: false, questions: [{ id: 'b', max: 1 }] });
+  validateExam(e);
+  assert.equal(e.sections[0].questions[0].category, 'Taal');
+  e.sections[1].useCategories = true;
+  assert.throws(() => validateExam(e), /subcategorie/);
+  e.sections[1].questions[0].category = 'Taal';
+  validateExam(e);
+  e.sections[1].useCategories = false;
+  assert.throws(() => validateExam(e), /subcategorie/);
+});
+
+test('mistake-only exams distinguish pending, full marks and completed zero', () => {
+  const e = newExam();
+  const section = { mode: 'mistakes', id: 's', name: 'Dictee', maxScore: 5, questions: [] };
+  e.sections = [section];
+  assert.deepEqual(scoringItems(validateExam(e)), [section]);
+  assert.equal(examTotals(e, 'a').answered, 0);
+  recordMistakes(e, 'a', section, 1.5);
+  const template = { body: '{{Totaalscore}}/{{Totaalmaximum}}', fields: commentFields(e) };
+  assert.ok(previewComment(e, { id: 'a' }, template).incomplete);
+  recordMistakes(e, 'a', section);
+  assert.equal(previewComment(e, { id: 'a' }, template).text, '3,5/5');
+  assert.match(csvExport(e, [{id: 'a', name: 'A'}]), /"A";"1,5";"3,5";"5"/);
+  recordMistakes(e, 'b', section);
+  assert.equal(examTotals(e, 'b').scored, 5);
+  recordMistakes(e, 'a', section, 3);
+  recordMistakes(e, 'a', section, 1);
+  recordMistakes(e, 'a', section);
+  assert.equal(examTotals(e, 'a').scored, 0);
+  assert.equal(examTotals(e, 'a').answered, 1);
+  validateExam(JSON.parse(JSON.stringify(e)));
+  section.maxScore = 4;
+  assert.throws(() => validateExam(e), /aftrek/);
+  delete section.maxScore;
+  assert.throws(() => validateExam(e), /onderdeelmaximum/);
+});
+
+test('typed decimal deductions accumulate and survive validation without finishing a section', () => {
+  const exam = newExam();
+  const section = { mode: 'mistakes', id: 's', name: 'Dictee', maxScore: 15, questions: [] };
+  exam.sections.push(section);
+  for (const value of [0.1, 0.2, 10.25]) recordMistakes(exam, 'a', section, value);
+  for (const value of [0, -1, Infinity, NaN, 0.00001]) assert.throws(() => recordMistakes(exam, 'a', section, value));
+  const restored = validateExam(JSON.parse(JSON.stringify(exam)));
+  assert.deepEqual(restored.scores.a.s, { deductions: [0.1, 0.2, 10.25], deducted: 10.55, done: false });
+  assert.equal(examTotals(restored, 'a').scored, 4.45);
+});
+
+test('individual deductions preserve old totals, duplicates and the zero floor', () => {
+  const e = newExam();
+  const section = { mode: 'mistakes', id: 's', name: 'Dictee', maxScore: 4, questions: [] };
+  e.sections = [section];
+  e.scores.a = { s: { deducted: 1.5, done: true } };
+  validateExam(e);
+  assert.deepEqual(e.scores.a.s.deductions, [1.5]);
+  recordMistakes(e, 'a', section, 1.5);
+  recordMistakes(e, 'a', section, 2);
+  const saved = e.scores.a.s;
+  removeMistake(e, 'a', section, 1);
+  assert.deepEqual(saved.deductions, [1.5, 1.5, 2]);
+  assert.equal(examTotals(e, 'a').scored, 0.5);
+  assert.equal(examTotals(e, 'a').pending, true);
+  recordMistakes(e, 'a', section);
+  removeMistake(e, 'a', section, 0);
+  removeMistake(e, 'a', section, 0);
+  assert.deepEqual(e.scores.a.s, { deductions: [], deducted: 0, done: true });
+  e.scores.a.s.deductions = [-1];
+  assert.throws(() => validateExam(e), /aftrek per fout/);
+});
 
 test('class statistics include completed zeros and exclude missing or partial results', () => {
   const complete = scored => ({ scored, answered: 2, count: 2 });
@@ -23,7 +116,7 @@ test('converted scores round upward to half points without floating point bounda
 });
 
 test('section and category conversions stay independent and exam totals sum converted sections', () => {
-  const e = newExam();
+  const e = sampleExam();
   e.sections = [
     { id: 's1', name: 'Deel 1', date: '2026-12-17', maxScore: 10, categoryMaxima: { Taal: 5 }, questions: [{ id: 'q1', category: 'Taal', max: 12 }] },
     { id: 's2', name: 'Deel 2', date: '2026-12-18', maxScore: 20, categoryMaxima: { Taal: 10 }, questions: [{ id: 'q2', category: 'Taal', max: 8 }] }
@@ -45,7 +138,7 @@ test('section and category conversions stay independent and exam totals sum conv
 });
 
 test('optional dates and maxima validate and old exams retain their original totals', () => {
-  const e = newExam(), s = e.sections[0];
+  const e = sampleExam(), s = e.sections[0];
   setScore(e, 'alice', s.questions[0].id, 1.25);
   assert.deepEqual(examTotals(e, 'alice'), totals(e, 'alice'));
   for (const value of [0, -1, 1.2, NaN, Infinity, '10', null]) {
@@ -65,7 +158,7 @@ test('optional dates and maxima validate and old exams retain their original tot
 });
 
 test('category conversion uses only matching questions within the chosen section', () => {
-  const e = newExam();
+  const e = sampleExam();
   e.sections = [{ id: 's', name: 'Gemengd', maxScore: 20, categoryMaxima: { Taal: 5, Cultuur: 10 }, questions: [
     { id: 'language', category: 'Taal', max: 4 }, { id: 'culture', category: 'Cultuur', max: 6 }
   ] }];
@@ -78,7 +171,7 @@ test('category conversion uses only matching questions within the chosen section
 
 test('all seven exact AZERTY scores, zero, rejection and section/category totals', () => {
   assert.deepEqual(Object.values(KEY_SCORES), [.5, 1, 1.5, 2, 2.5, 3, 0]);
-  const e = newExam(), q = questions(e)[0];
+  const e = sampleExam(), q = questions(e)[0];
   e.sections.push({ id: 'lecture', name: 'Lectuur', questions: [{ id: 'q2', label: 'Vertaling', max: 2, category: 'Taal' }] });
   setScore(e, 'alice', q.id, .5); setScore(e, 'alice', 'q2', 0);
   assert.deepEqual(totals(e, 'alice'), { scored: .5, max: 5, answered: 2, count: 2 });
@@ -101,18 +194,18 @@ test('reports and periods remain distinct even when IDs coincide', () => {
   assert.deepEqual(reportOptions({ periods: [{ id: '1', name: 'ST1' }], reports: [{ id: '1', name: 'ST1 rapport' }] }).map(r => r.id), ['period:1', 'report:1']);
 });
 test('definition changes cannot silently invalidate existing scores', () => {
-  const e = newExam(), q = e.sections[0].questions[0]; setScore(e, 'alice', q.id, 3);
+  const e = sampleExam(), q = e.sections[0].questions[0]; setScore(e, 'alice', q.id, 3);
   q.max = 2; assert.throws(() => validateExam(e)); q.max = 3; assert.equal(validateExam(e), e);
   e.sections[0].questions.push({ ...q }); assert.throws(() => validateExam(e));
 });
 test('CSV preserves blanks versus zero, quotes names, marks incomplete totals and protects formulas', () => {
-  const e = newExam(), q = questions(e)[0]; setScore(e, 'a', q.id, 0);
+  const e = sampleExam(), q = questions(e)[0]; setScore(e, 'a', q.id, 0);
   const csv = csvExport(e, [{ id: 'a', name: '=Formula' }, { id: 'b', name: 'A;"B' }]);
   assert.ok(csv.startsWith('\uFEFF')); assert.ok(csv.includes("\"'=Formula\";\"0\""));
   assert.ok(csv.includes('"A;""B";""')); assert.ok(csv.includes('"Onvolledig"')); assert.ok(csv.includes('"Volledig"'));
 });
 test('legacy exams retain scores and categories without storing question text', () => {
-  const e = newExam();
+  const e = sampleExam();
   delete e.categories;
   const q = e.sections[0].questions[0];
   q.label = 'Old text';
@@ -125,7 +218,7 @@ test('legacy exams retain scores and categories without storing question text', 
   assert.ok(csvExport(e, []).includes('Taal / 1 (/3)'));
 });
 test('comments follow section IDs, distinguish repeated categories and flag missing results', () => {
-  const exam = newExam();
+  const exam = sampleExam();
   const student = { id: 'alice', name: '12. De Wit, Anne-Marie' };
   exam.sections.push({ id: 'reading', name: 'Lezen', questions: [{ id: 'read', category: 'Taal', max: 4 }] });
   const fields = commentFields(exam).filter(f => f.sectionId === 'reading' && f.category === 'Taal');

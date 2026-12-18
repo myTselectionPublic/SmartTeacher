@@ -24,16 +24,43 @@ try {
   const base = `http://127.0.0.1:${server.address().port}/app.html`;
   await page.goto(`${base}?demo=1`); await page.waitForSelector('.question.active');
   assert.equal(await page.$$eval('.student', els => els.length), 5);
+  const red = 'rgb(188, 37, 55)';
+  const markedRows = () => page.$$eval('.question', rows => rows.filter(row => {
+    const marker = getComputedStyle(row, '::before');
+    return marker.content !== 'none' && parseFloat(marker.borderLeftWidth) > 0 &&
+      parseFloat(marker.left) + parseFloat(marker.borderLeftWidth) < parseFloat(getComputedStyle(row).paddingLeft);
+  }).map(row => row.dataset.question));
+  assert.deepEqual(await markedRows(), ['0']);
+  await page.focus('#search');
+  await page.keyboard.press('ArrowDown');
+  assert.deepEqual(await markedRows(), []);
+  await page.$eval('#search', el => el.blur());
+  assert.deepEqual(await markedRows(), ['0']);
+  await page.keyboard.press('ArrowUp');
+  assert.deepEqual(await markedRows(), ['0']);
+  await page.click('[data-question="3"]');
+  await page.keyboard.press('ArrowDown');
+  assert.deepEqual(await markedRows(), ['4']);
+  assert.equal(await page.$eval('.question.active .question-num', el => el.textContent), '01');
+  await page.keyboard.press('ArrowUp');
+  assert.deepEqual(await markedRows(), ['3']);
+  await page.click('[data-question="0"]');
+  const sectionColor = () => page.$eval('.section-head span:last-child', el => getComputedStyle(el).color);
+  assert.notEqual(await sectionColor(), red);
   await page.keyboard.type('lll');
+  assert.notEqual(await sectionColor(), red);
   assert.equal(await page.$('.summary .below-half'), null);
   await page.click('#undo');
+  assert.equal(await sectionColor(), red);
   assert.equal(await page.$$eval('.summary .below-half', els => els.length), 2);
   await page.click('#undo');
   await page.click('#undo');
   for (const width of [1440, 1024, 800]) {
     await page.setViewport({ width, height: 650 });
     await page.click('[data-question="9"]');
+    assert.deepEqual(await markedRows(), ['9']);
     await page.keyboard.press('j');
+    assert.deepEqual(await markedRows(), ['10']);
     assert.ok(await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const panel = rect('.summary'), question = rect('.question.active'), footer = rect('footer');
@@ -230,6 +257,90 @@ try {
   await page.setViewport({ width: 1440, height: 1100 });
   if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH, fullPage: true });
 
+  // Two deduction sections followed by a regular question.
+  await page.click('#new-exam');
+  assert.equal(await page.$('.edit-section, #categories button'), null);
+  for (const index of [0, 1]) {
+    await page.click('#add-section');
+    await page.type(`[data-section="${index}"][data-field="name"]`, 'Dictee ' + (index + 1));
+    await page.select(`[data-section="${index}"][data-field="mode"]`, 'mistakes');
+    assert.equal(await page.$(`[data-quick="${index}"]`), null);
+    await page.type(`[data-section="${index}"][data-field="maxScore"]`, '12');
+  }
+  await page.click('#add-section');
+  await page.type('[data-section="2"][data-field="name"]', 'Slot');
+  await page.click('[data-add-q="2"]');
+  await page.click('#exam-form button[type="submit"]');
+  await page.click('[data-student="demo-0"]');
+  await page.keyboard.type('1,25');
+  assert.match(await page.$eval('.mistakes .pending-score', el => el.textContent), /−1,25/);
+  assert.equal(await page.$('[data-deduction]'), null);
+  await page.keyboard.press('NumpadEnter');
+  await page.keyboard.type('4.5');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('12');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('h');
+  assert.deepEqual(await markedRows(), ['0']);
+  assert.equal(await page.$eval('.mistakes.active b', el => el.textContent), '5,75');
+  assert.deepEqual(await page.$$eval('[data-deduction]', els => els.map(el => el.firstChild.textContent.trim())), ['−1,25', '−4,5', '−0,5']);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('hjklm');
+  assert.deepEqual(await markedRows(), ['0']);
+  for (const [key, index] of [['ArrowDown', '1'], ['ArrowDown', '2'], ['ArrowDown', '2'], ['ArrowUp', '1'], ['ArrowUp', '0']]) {
+    await page.keyboard.press(key);
+    assert.deepEqual(await markedRows(), [index]);
+  }
+  assert.match(await page.$eval('#progress-label', el => el.textContent), /^0 van 3/);
+  await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
+  const activeScore = () => page.$eval('.question.active b', el => el.textContent);
+  assert.equal(await activeScore(), '1,5');
+  assert.equal(await sectionColor(), red);
+  assert.equal(await page.$eval('.mistakes.active b', el => getComputedStyle(el).color), red);
+  await page.click('#undo');
+  assert.equal(await activeScore(), '4,5');
+  await page.keyboard.press('j');
+  const amounts = () => page.$$eval('[data-deduction]', buttons => buttons.map(b => b.firstChild.textContent.trim()));
+  assert.deepEqual(await amounts(), ['−0,5', '−1', '−1,5', '−2', '−2,5', '−1']);
+  await page.click('[data-deduction="1"] span');
+  assert.deepEqual(await amounts(), ['−0,5', '−1,5', '−2', '−2,5', '−1']);
+  assert.equal(await activeScore(), '4,5');
+  await page.click('#undo');
+  assert.equal(await activeScore(), '3,5');
+  await page.click('#show-class');
+  assert.equal(await page.$eval('#class-results tbody td', el => el.textContent), '3,5*');
+  await page.click('[data-student="demo-0"]');
+  await page.keyboard.press('Tab');
+  assert.equal(await activeScore(), '12');
+  assert.deepEqual(await markedRows(), ['1']);
+  await page.keyboard.press('Space');
+  assert.deepEqual(await markedRows(), ['2']);
+  assert.equal(await activeScore(), '—');
+  await page.keyboard.press('l');
+  assert.equal(await page.$eval('#total', el => el.textContent), '17,5 / 27');
+  await exportFile('#backup-setup');
+  const mixedSetup = await page.evaluate(async () => JSON.parse(await window.testDownload.text()).exam);
+  assert.equal(mixedSetup.sections[0].mode, 'mistakes');
+  assert.deepEqual(mixedSetup.scores, {});
+  await page.reload();
+  await page.waitForSelector('.mistakes.active');
+  assert.equal(await activeScore(), '3,5');
+  assert.deepEqual(await amounts(), ['−0,5', '−1', '−1,5', '−2', '−2,5', '−1']);
+  await page.click('[data-question="2"]');
+  await page.click('[data-deduction="2"]');
+  assert.equal(await activeScore(), '2');
+  assert.equal(await page.$eval('#total', el => el.textContent), '19 / 27');
+  assert.equal(await page.$eval('#total-status', el => el.textContent), 'Volledig nagekeken');
+  await page.reload();
+  await page.waitForSelector('.mistakes.active');
+  assert.equal(await activeScore(), '5');
+  assert.deepEqual(await amounts(), ['−0,5', '−1', '−2', '−2,5', '−1']);
+  assert.equal(await sectionColor(), red);
+  await page.click('[data-deduction="1"]');
+  assert.equal(await activeScore(), '6');
+  assert.notEqual(await sectionColor(), red);
+  assert.notEqual(await page.$eval('.mistakes.active b', el => getComputedStyle(el).color), red);
+
   // Dates and independent section/category scaling survive save, rename and reload.
   const scaledContext = await browser.createBrowserContext();
   const scaled = await scaledContext.newPage();
@@ -257,12 +368,29 @@ try {
   await scaled.click('#edit-exam');
   assert.equal(await scaled.$eval('[data-section="1"][data-field="date"]', el => el.value), '2026-12-18');
   assert.equal(await scaled.$eval('[data-section="0"][data-field="maxScore"]', el => el.value), '10');
-  await scaled.setViewport({ width: 1024, height: 650 });
+  for (const width of [480, 1024]) {
+    await scaled.setViewport({ width, height: 650 });
+    assert.ok(await scaled.$eval('.edit-section-top', row => {
+      const abbreviation = row.querySelector('[data-field="abbreviation"]').getBoundingClientRect();
+      const date = row.querySelector('[data-field="date"]').getBoundingClientRect();
+      return Math.abs(abbreviation.bottom - date.bottom) < 1 && abbreviation.right < date.left &&
+        date.right <= row.getBoundingClientRect().right + 1;
+    }), `Date beside abbreviation at ${width}px`);
+  }
   const categoryTop = () => scaled.$eval('#categories', el => el.getBoundingClientRect().top);
   const initialTop = await categoryTop();
   await scaled.click('#add-section');
   const visibleHints = () => scaled.$$eval('#categories kbd, .quick-hint', els =>
     els.filter(el => el.getClientRects().length).map(el => el.id || el.textContent));
+  const toggle = '[data-section="3"][data-field="useCategories"]';
+  assert.equal(await scaled.$eval(toggle, el => el.checked), false);
+  await scaled.click('[data-quick="3"]');
+  await scaled.keyboard.press('j');
+  assert.deepEqual(await visibleHints(), ['hint-3']);
+  await scaled.keyboard.press('Escape');
+  assert.equal(await scaled.$('.edit-section:last-child .edit-question select'), null);
+  await scaled.click('[data-section="3"][data-remove-q="0"]');
+  await scaled.click(toggle);
   assert.deepEqual(await visibleHints(), []);
   await scaled.hover('[data-quick="3"]');
   assert.equal(await scaled.$eval('#quick-tip-3', el => el.offsetHeight > 0), true);
@@ -538,10 +666,32 @@ try {
   assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
   assert.equal(await connected.evaluate(() => localStorage.getItem('mock-group-storage')), null);
   await connected.click('#new-exam');
-  assert.equal(await connected.$eval('[data-field="abbreviation"]', el => el.value), 'WS');
-  await connected.focus('[data-field="abbreviation"]');
-  await connected.keyboard.press('End');
-  await connected.keyboard.type('1');
+  assert.equal(await connected.$('.edit-section, #categories button'), null);
+  const managerVisible = () => connected.$eval('#category-editor', el => !!el.offsetHeight);
+  assert.equal(await managerVisible(), false);
+  await connected.click('#exam-form button[type="submit"]');
+  assert.match(await connected.$eval('#editor-error', el => el.textContent), /onderdeel/);
+  await connected.click('#add-section');
+  assert.equal(await connected.$eval('[data-field="name"]', el => el.value), '');
+  assert.equal(await connected.$('.edit-question'), null);
+  await connected.type('[data-field="name"]', 'Woordenschat');
+  await connected.type('[data-field="abbreviation"]', 'WS1');
+  await connected.click('[data-quick="0"]');
+  await connected.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ù', bubbles: true })));
+  await connected.keyboard.press('Escape');
+  assert.equal(await connected.$('.edit-question select'), null);
+  assert.equal(await managerVisible(), false);
+  await connected.click('[data-field="useCategories"]');
+  assert.equal(await managerVisible(), true);
+  assert.equal(await connected.$eval('[data-quick="0"]', el => el.disabled), true);
+  assert.equal(await connected.$eval('.edit-question select', el => el.validity.valueMissing), true);
+  await connected.type('#category-name', 'Test');
+  await connected.click('#add-category');
+  await connected.click('#categories button:not([data-action])');
+  assert.equal(await connected.$('#categories button'), null);
+  await connected.click('[data-field="useCategories"]');
+  assert.equal(await managerVisible(), false);
+  assert.equal(await connected.$('.edit-question select'), null);
   assert.match(await connected.$eval('.edit-section summary', el => el.textContent), /Woordenschat \(WS1\)/);
   await connected.click('#exam-form button[type="submit"]');
   assert.deepEqual(await connected.$$eval('#class option', els => els.map(el => el.textContent)), ['Alle', 'A', 'B']);
@@ -633,6 +783,7 @@ try {
   await connected.click('#new-exam');
   await connected.waitForSelector('#editor[open]');
   await connected.click('#cancel-editor');
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
   for (const data of [portable, full]) {
     await connected.evaluate(data => {
       const transfer = new DataTransfer();
@@ -642,7 +793,7 @@ try {
       input.dispatchEvent(new Event('change'));
     }, data);
     await connected.waitForFunction(count => document.querySelector('#exam-select').options.length === count,
-      { timeout: 5000 }, data === portable ? 2 : 3);
+      { timeout: 5000 }, data === portable ? 1 : 2);
     assert.equal(await connected.$eval('#total', el => el.textContent), '0 / 42');
     await connected.click('#questions .question');
     await connected.keyboard.type('jjjj');

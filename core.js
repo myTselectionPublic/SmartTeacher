@@ -39,8 +39,34 @@ export function reportOptions(result) {
   ];
 }
 export function questions(exam) { return exam.sections.flatMap(section => section.questions.map(q => ({ ...q, sectionId: section.id, sectionName: section.name }))); }
+export function scoringItems(exam) {
+  return exam.sections.flatMap(s => s.mode === 'mistakes' ? [s] : s.questions);
+}
+function validDeduction(amount) {
+  return Number.isFinite(amount) && amount > 0 && Number(amount.toFixed(4)) === amount;
+}
+function mistakeResult(section, deductions, done) {
+  const total = deductions.reduce((sum, amount) => sum + amount, 0);
+  const deducted = Math.min(section.maxScore, Number(total.toFixed(4)));
+  return { deductions, deducted, done };
+}
+export function recordMistakes(exam, studentId, section, deduction) {
+  const done = deduction === undefined;
+  if (!done && !validDeduction(deduction)) throw new Error('Gebruik een positieve aftrek met maximaal vier decimalen.');
+  const scores = exam.scores[studentId] ??= {};
+  const previous = scores[section.id]?.deductions ?? [];
+  scores[section.id] = mistakeResult(section, done ? previous : [...previous, deduction], done);
+}
+export function removeMistake(exam, studentId, section, index) {
+  const entry = exam.scores[studentId][section.id];
+  const remaining = entry.deductions.filter((_, i) => i !== index);
+  exam.scores[studentId][section.id] = mistakeResult(section, remaining, entry.done);
+}
 export function newExam() {
-  return { id: uid(), name: 'Nieuw examen', categories: ['Taal', 'Cultuur', 'Lectuur'], sections: [{ id: uid(), name: 'Taal', questions: [{ id: uid(), max: 3, category: 'Taal' }] }], scores: {} };
+  return { id: uid(), name: 'Nieuw examen', categories: [], sections: [], scores: {} };
+}
+export function sectionCategories(section) {
+  return [...new Set(section.questions.map(q => q.category).filter(Boolean))];
 }
 export function totals(exam, studentId, filter = () => true) {
   const list = questions(exam).filter(filter), scores = exam.scores[studentId] ?? {};
@@ -65,6 +91,11 @@ export function convertedTotals(raw, maximum) {
   return { ...raw, scored, max: maximum };
 }
 export function sectionTotals(exam, studentId, section) {
+  if (section.mode === 'mistakes') {
+    const entry = exam.scores[studentId]?.[section.id];
+    return { scored: entry ? Number((section.maxScore - entry.deducted).toFixed(4)) : 0, max: section.maxScore,
+      count: 1, answered: entry?.done ? 1 : 0, pending: !!entry && !entry.done };
+  }
   return convertedTotals(totals(exam, studentId, q => q.sectionId === section.id), section.maxScore);
 }
 export function categoryTotals(exam, studentId, category, section) {
@@ -79,7 +110,8 @@ export function categoryTotals(exam, studentId, category, section) {
 export function examTotals(exam, studentId) {
   return exam.sections.reduce((sum, section) => {
     const t = sectionTotals(exam, studentId, section);
-    return { scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
+    if (t.pending) sum.pending = true;
+    return { ...sum, scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
   }, { scored: 0, max: 0, answered: 0, count: 0 });
 }
 export function classStats(results) {
@@ -106,7 +138,7 @@ export function commentFields(exam) {
       }
     }
     add(prefix);
-    for (const category of new Set(s.questions.map(q => q.category))) add(`${prefix} / ${category}`, category);
+    for (const category of sectionCategories(s)) add(`${prefix} / ${category}`, category);
   });
   fields.push({ token: '{{Totaalscore}}', key: 'scored' }, { token: '{{Totaalmaximum}}', key: 'max' });
   return fields;
@@ -150,7 +182,16 @@ export function validateExam(exam) {
     ids.add(section.id);
     if (section.abbreviation !== undefined && typeof section.abbreviation !== 'string') throw new Error('Controleer de afkorting van het onderdeel.');
     validateMaximum(section.maxScore);
-    if (section.maxScore !== undefined && !section.questions.length) throw new Error('Voeg vragen toe voordat je een onderdeelmaximum instelt.');
+    if (section.useCategories !== undefined && typeof section.useCategories !== 'boolean')
+      throw new Error('Controleer de instelling voor subcategorieën.');
+    if (section.mode === 'mistakes') {
+      if (section.useCategories) throw new Error('Fouten tellen gebruikt geen subcategorieën.');
+      if (section.maxScore === undefined || section.questions.length) throw new Error('Fouten tellen vereist een onderdeelmaximum zonder vragen.');
+      qs.set(section.id, section);
+    } else {
+      if (section.mode !== undefined && section.mode !== 'questions') throw new Error('Onbekende telwijze.');
+      if (section.maxScore !== undefined && !section.questions.length) throw new Error('Voeg vragen toe voordat je een onderdeelmaximum instelt.');
+    }
     if (section.categoryMaxima !== undefined) {
       if (!section.categoryMaxima || typeof section.categoryMaxima !== 'object' || Array.isArray(section.categoryMaxima)) throw new Error('Ongeldige categoriemaxima.');
       for (const [category, maximum] of Object.entries(section.categoryMaxima)) {
@@ -160,17 +201,32 @@ export function validateExam(exam) {
     }
     if (section.date !== undefined && section.date !== '' && (typeof section.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(section.date) || !Number.isFinite(Date.parse(section.date)) || new Date(section.date).toISOString().slice(0, 10) !== section.date)) throw new Error('Kies een geldige datum voor elk onderdeel.');
     for (const q of section.questions) {
-      if (!q || typeof q.id !== 'string' || ids.has(q.id) || typeof q.category !== 'string' || !q.category.trim() || !Number.isFinite(q.max) || q.max <= 0) throw new Error('Elke vraag heeft een unieke code, categorie en positief maximum nodig.');
-      if (legacy && !categories.includes(q.category)) categories.push(q.category);
-      if (!categories.includes(q.category)) throw new Error('Kies voor elke vraag een categorie uit dit examen.');
+      if (!q || typeof q.id !== 'string' || ids.has(q.id) || !Number.isFinite(q.max) || q.max <= 0) throw new Error('Elke vraag heeft een unieke code en positief maximum nodig.');
+      if (q.category === undefined) q.category = '';
+      if (section.useCategories && !q.category) throw new Error('Kies voor elke vraag in dit onderdeel een subcategorie.');
+      if (section.useCategories === false && q.category) throw new Error('Dit onderdeel gebruikt geen subcategorieën.');
+      if (typeof q.category !== 'string' || (q.category && !q.category.trim())) throw new Error('Ongeldige categorie.');
+      if (legacy && q.category && !categories.includes(q.category)) categories.push(q.category);
+      if (q.category && !categories.includes(q.category)) throw new Error('Kies een categorie uit dit examen of laat de categorie leeg.');
       delete q.label;
       ids.add(q.id); qs.set(q.id, q);
     }
   }
-  if (!qs.size) throw new Error('Voeg minstens één vraag toe.');
+  if (!qs.size) throw new Error('Voeg minstens één vraag toe of kies Fouten tellen.');
   for (const scores of Object.values(exam.scores)) {
     if (!scores || typeof scores !== 'object' || Array.isArray(scores)) throw new Error('Ongeldige scores.');
-    for (const [id, value] of Object.entries(scores)) if (!qs.has(id) || !Number.isFinite(value) || value < 0 || value > qs.get(id).max) throw new Error('Een bestaande score past niet binnen het nieuwe vraagmaximum.');
+    for (const [id, value] of Object.entries(scores)) {
+      const item = qs.get(id);
+      if (item?.mode === 'mistakes') {
+        if (typeof value?.done !== 'boolean' || (value.deducted !== 0 && !validDeduction(value.deducted)) ||
+            value.deducted > item.maxScore) throw new Error('Controleer de aftrek en het maximum van het onderdeel.');
+        // Earlier backups only retained the cumulative amount.
+        const amounts = value.deductions === undefined ? (value.deducted ? [value.deducted] : []) : value.deductions;
+        if (!Array.isArray(amounts) || amounts.some(n => !validDeduction(n)))
+          throw new Error('Ongeldige aftrek per fout.');
+        scores[id] = mistakeResult(item, amounts, value.done);
+      } else if (!item || !Number.isFinite(value) || value < 0 || value > item.max) throw new Error('Een bestaande score past niet binnen het nieuwe vraagmaximum.');
+    }
   }
   if (exam.comments !== undefined) {
     const c = exam.comments;
@@ -183,16 +239,19 @@ export function validateExam(exam) {
   return exam;
 }
 export function csvExport(exam, students) {
-  const qs = questions(exam);
-  const categoryGroups = exam.sections.flatMap(section => [...new Set(section.questions.map(q => q.category))].map(category => ({ section, category })));
+  const qs = scoringItems(exam);
+  const categoryGroups = exam.sections.flatMap(section => sectionCategories(section).map(category => ({ section, category })));
   const row = cells => cells.map(v => `"${String(v).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`).join(';');
-  const headers = ['Leerling', ...exam.sections.flatMap(s => s.questions.map((q, i) => `${s.name} / ${i + 1} (/${fmt(q.max)})`)),
+  const headers = ['Leerling', ...exam.sections.flatMap(s => s.mode === 'mistakes' ? [`Aftrek: ${s.name}`] : s.questions.map((q, i) => `${s.name} / ${i + 1} (/${fmt(q.max)})`)),
     ...exam.sections.flatMap(s => [`Onderdeel: ${s.name}`, `Maximum onderdeel: ${s.name}`, `Datum: ${s.name}`]),
     ...categoryGroups.flatMap(({ section, category }) => [`Categorie: ${section.name} / ${category}`, `Maximum categorie: ${section.name} / ${category}`]), 'Totaal', 'Maximum', 'Beantwoord', 'Status'];
   const result = [row(headers)];
   for (const student of students) {
     const t = examTotals(exam, student.id);
-    result.push(row([student.name, ...qs.map(q => Object.hasOwn(exam.scores[student.id] ?? {}, q.id) ? fmt(exam.scores[student.id][q.id]) : ''),
+    result.push(row([student.name, ...qs.map(q => {
+      const value = exam.scores[student.id]?.[q.id];
+      return value === undefined ? '' : fmt(q.mode === 'mistakes' ? value.deducted : value);
+    }),
       ...exam.sections.flatMap(s => { const subtotal = sectionTotals(exam, student.id, s); return [fmt(subtotal.scored), fmt(subtotal.max), s.date ?? '']; }),
       ...categoryGroups.flatMap(({ section, category }) => { const subtotal = categoryTotals(exam, student.id, category, section); return [fmt(subtotal.scored), fmt(subtotal.max)]; }), fmt(t.scored), fmt(t.max), `${t.answered}/${t.count}`, t.answered === t.count ? 'Volledig' : 'Onvolledig']));
   }

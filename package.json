@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "store:assets": "node tools/store-assets.mjs"
+    "store:assets": "node tools/store-assets.mjs",
+    "release:verify": "node tools/verify-release.mjs"
   }
 }

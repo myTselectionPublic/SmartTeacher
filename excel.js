@@ -127,7 +127,7 @@ export function classWorkbook({ detailed, groups, columns, rows, classes, stats,
     for (const { student, scores } of group) {
       row(28, [[1, student.name, 0], ...scores.map((s, i) => {
         // Only completed results are numeric so Excel ignores provisional and missing scores.
-        const value = !s.answered ? '—' : s.answered < s.count ? fmt(s.scored) + '*' : s.scored;
+        const value = !s.answered && !s.pending ? '—' : s.answered < s.count ? fmt(s.scored) + '*' : s.scored;
         return [i + 2, value, columns[i].subtotal || i === columns.length - 1 ? 5 : 4];
       })]);
     }

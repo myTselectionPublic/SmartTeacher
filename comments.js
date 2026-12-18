@@ -1,9 +1,9 @@
-import { uid, commentFields, previewComment, selectedComment } from './core.js';
+import { uid, commentFields, previewComment, selectedComment, sectionCategories } from './core.js';
 
 function commentLayout(exam, fields) {
   const sections = new Map(exam.sections.map(section => [section.id, {
     name: section.name,
-    showCategories: new Set(section.questions.map(q => q.category)).size > 1
+    showCategories: sectionCategories(section).length > 1
   }]));
   const lines = [`Dag ${fields[0].token},`];
   // commentFields pairs each score with its maximum in exam order.

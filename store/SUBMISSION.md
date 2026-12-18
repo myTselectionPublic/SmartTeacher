@@ -39,7 +39,7 @@ SmartTeacher is een onafhankelijke extensie en is niet verbonden aan of goedgeke
 | Screenshot 2: class overview | `store-assets/02-class-overview-1280x800.png` | 1280×800 PNG |
 | Screenshot 3: comments | `store-assets/03-comments-1280x800.png` | 1280×800 PNG |
 
-Artwork is original canvas drawing from `icon.js`. Screenshots show the actual built-in fictional demo in a fresh browser profile. No school login, pupil export or existing screenshot is used. Rebuild with `npm run store:assets`. The optional marquee is not supplied.
+Artwork is original canvas drawing from `icon.js`. Screenshots show the actual built-in fictional demo in a fresh browser profile after entering example scores through the UI. The 1600×1000 desktop layout is captured at 0.8 device scale to export 1280×800 PNGs. No school login, pupil export or existing screenshot is used. Rebuild with `npm run store:assets`. The optional marquee is not supplied.
 
 ## Privacy practices — ready-to-paste answers
 

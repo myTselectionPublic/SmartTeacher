@@ -1,0 +1,40 @@
+// Independent archive check: all entries, decompressed bytes, CRCs and manifest.
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { inflateRawSync, crc32 } from 'node:zlib';
+import { createHash } from 'node:crypto';
+const root=path.resolve(import.meta.dirname,'..');
+const archiveOnly=process.argv.includes('--archive-only');
+const zip=fs.readFileSync(path.join(root,'SmartTeacher.zip'));
+const script=fs.readFileSync(path.join(root,'package.ps1'),'utf8');
+const expected=[...script.match(/\$extensionFiles = @\(([^\n]+)\)/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);
+const end=zip.length-22;
+assert.equal(zip.readUInt32LE(end),0x06054b50,'ZIP must have no trailing or hidden data');
+assert.equal(zip.readUInt16LE(end+8),expected.length);
+assert.equal(zip.readUInt16LE(end+10),expected.length);
+const actual=[];
+let offset=zip.readUInt32LE(end+16);
+for (let index=0;index<expected.length;index++) {
+  assert.equal(zip.readUInt32LE(offset),0x02014b50);
+  const method=zip.readUInt16LE(offset+10),crc=zip.readUInt32LE(offset+16);
+  const packed=zip.readUInt32LE(offset+20),size=zip.readUInt32LE(offset+24);
+  const nameLength=zip.readUInt16LE(offset+28),extraLength=zip.readUInt16LE(offset+30),commentLength=zip.readUInt16LE(offset+32);
+  const name=zip.toString('utf8',offset+46,offset+46+nameLength);
+  assert.ok(expected.includes(name),`Unexpected archive entry ${name}`);
+  const local=zip.readUInt32LE(offset+42);
+  assert.equal(zip.readUInt32LE(local),0x04034b50);
+  assert.equal(zip.toString('utf8',local+30,local+30+zip.readUInt16LE(local+26)),name);
+  const start=local+30+zip.readUInt16LE(local+26)+zip.readUInt16LE(local+28);
+  assert.ok(method===0 || method===8,`Unsupported compression for ${name}`);
+  const bytes=method===0 ? zip.subarray(start,start+packed) : inflateRawSync(zip.subarray(start,start+packed));
+  assert.equal(bytes.length,size,name); assert.equal(crc32(bytes),crc,name);
+  if (!archiveOnly) assert.ok(bytes.equals(fs.readFileSync(path.join(root,name))),`${name}: ZIP differs from working tree; rebuild only after testing those source changes.`);
+  actual.push(name);
+  offset+=46+nameLength+extraLength+commentLength;
+}
+assert.equal(offset,end);
+assert.deepEqual(actual.sort(),expected.sort());
+console.log(`Verified ${actual.length} entries and CRCs${archiveOnly ? '; working-tree comparison skipped' : ' and exact source bytes'}. No extra files.`);
+console.log('SHA256 '+createHash('sha256').update(zip).digest('hex'));
+console.log(actual.join('\n'));

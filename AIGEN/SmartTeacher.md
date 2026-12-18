@@ -1,6 +1,6 @@
 # SmartTeacher | Rebuild instructions for a future AI
 
-Project **SmartschoolLeerkrachten** · 17 December 2026 · Manifest 1.2.4 · The source of truth is the SmartTeacher project working tree, including comment templates, speech playback and exports. Keep this guide current alongside every plugin change. The standalone sample import is reconstructed from the table at the end. This document contains the final requirements, the implementation details needed for compatibility, test commands, and the original user prompts and exam data.
+Project **SmartschoolLeerkrachten** · 18 December 2026 · Manifest 1.2.5 · The source of truth is the SmartTeacher project working tree, including comment templates, speech playback and exports. Keep this guide current alongside every plugin change. The standalone sample import is reconstructed from the table at the end. This document contains the final requirements, the implementation details needed for compatibility, test commands, and the original user prompts and exam data.
 
 ## Start here
 
@@ -14,21 +14,27 @@ Give a coding model this entire Markdown file and the following prompt. A clean 
 
 - Name the extension, toolbar and workspace **SmartTeacher**. Earlier screenshots and messages may call it Examenteller. Use a Dutch interface for Belgian teachers.
 - Reuse the teacher's signed-in Chrome tab on the school's own subdomain, for example `https://ruusbroec.smartschool.be/`. Open a full workspace in a separate tab. Keep the source tab open. Provide **Verbinden** to retry. Once connected, change it to a blue **Verbonden** button with a refresh icon and reconnect on click. Discover an available school tab again if the old ID is stale.
-- Use the Smartschool white S on gray when no school tab exists, orange when one is open, orange with a blue border after a successful connection. The workspace favicon must match the toolbar on initial load, changes and reload.
+- Use original SmartTeacher artwork: a white exam sheet with two lines and a checkmark, drawn locally by icon.js. Do not copy the Smartschool S or imply affiliation. Keep gray when no school tab exists, orange when one is open, orange with a blue border after successful connection. The workspace favicon must match the toolbar on initial load, changes and reload. Supply packaged 16/32/48/128px PNG icons and default action icons; reuse the 32px favicon link for session updates. Show the original icon in the header too.
 - Offer **Richting / groep**, **Klas**, **Vak**, **Rapport / periode**. Default Klas to **Alle** (internal value `all`) within the selected group. Also allow a single class. Share an exam and its results across classes in that group for the same subject and report. Switching class filters the roster without creating a separate exam.
 - Sort class names naturally in Dutch, e.g. 3GRLA4 before 3GRLA5. Group pupils under a single class heading in both the left roster and Klasoverzicht. Preserve Smartschool's order within a class. Include search, individual progress, clear selection and a link to Klasoverzicht above the list.
 
 ### Exams and the editor
 
+- In app.js place **Datum** immediately after **Afkorting** in the top row of every section, before the removal button. Keep **Telwijze** and **Maximum onderdeel** together below. In styles.css keep abbreviation and date side by side on smaller screens and stack them at 400 px or less. This layout change leaves saved dates, imports, build commands and ZIP contents unchanged.
+
+- **Nieuw examen** opens an unsaved draft named **Nieuw examen** with empty sections, categories and scores, even when Smartschool evaluations exist. Only **Onderdeel toevoegen** adds a section. Focus its empty name input and start without questions. Validate before adding the exam to storage or changing the selection. Cancel, close and Escape preserve the previous exam. Keep fictional sample sections and categories confined to initial demo setup.
+
 - Start a fresh live context with **no exam and no dummy questions**. Offer **Nieuw examen** and **Importeren**. Support multiple saved exams and an explicit fictional demo. **Examen verwijderen** must ask for confirmation naming the exam and explaining that all its scores across the group's classes will be removed. Cancel leaves everything intact.
 - Edit a draft in a modal. Put the editable exam name inline before **Vragen instellen** in the heading. Cancel or close discards draft edits. Keep the category chips in the header and the actions and **Annuleren** and **Examen opslaan** visible while the question list scrolls. Match dropdown and button heights. Allow each section to collapse or expand independently. Reveal invalid fields even in collapsed sections.
-- Define categories per exam. Add, rename, and remove unused names. Prevent blank or duplicate categories. Use a real select dropdown per question. Update assignments and any category maxima on rename.
-- Define ordered sections that correspond to Smartschool evaluations. Give each a name, optional **Afkorting** (string `abbreviation`), optional date and optional converted maximum. Trim names and abbreviations. Use “Woordenschat (WS)” when an abbreviation exists and the name alone otherwise. Show that label in the collapsible summary, scoring header, class table and workbook. The collapsed summary includes the date as DD/MM/YYYY if set, question count and effective maximum. Each question stores a stable ID, positive raw maximum and selected category. Never store or display question wording or editable question labels. Derive numbering from order, **restarting at 1 in every section**. Preserve score identity when renumbering. Allow adding and removing questions and sections, with confirmation before removing scored content. Block maxima below existing scores.
-- Provide **Snelinvoer** per section. While focused, accept a positive maximum key from the table below, then a category key in exam list order **A Z E R T Y U I O P**. Append one question and immediately await the next pair. Keep category names visible. Only while quick entry is active, show the category key badges and that section's maximum legend, pending maximum and next number. Toggle **Snelinvoer** to **Stop snelinvoer** with aria-pressed. On hover or keyboard focus, expose a linked tooltip explaining the two keystrokes, the J then A example, repetition and Escape. Example with Taal then Cultuur, `h a l z` creates 0,5 Taal and 2 Cultuur. Backspace resets the pending pair. Escape or focus loss stops quick setup. Keep manual controls available for other maxima and categories beyond ten.
+- Each new question-based section starts with **Subcategorieën gebruiken** unchecked. Show the shared **Subcategorieën beheren** panel and category chips only while at least one section is enabled. Reevaluate after toggles, removal and mode changes. Hide the checkbox for **Fouten tellen**. Only enabled sections show category maxima and require a subcategory dropdown on each question. Add, rename, and remove unused names including the last one. Prevent blank or duplicate categories. Use a real select dropdown per question. Update assignments and any category maxima on rename.
+- Define ordered sections that correspond to Smartschool evaluations. Give each a name, optional **Afkorting** (string `abbreviation`), optional date and a maximum determined by the scoring mode. Trim names and abbreviations. Use “Woordenschat (WS)” when an abbreviation exists and the name alone otherwise. Show that label in the collapsible summary, scoring header, class table and workbook. The collapsed summary includes the date as DD/MM/YYYY if set, question count and effective maximum. Each question stores a stable ID, positive raw maximum and a category only when enabled. Never store or display question wording or editable question labels. Derive numbering from order, **restarting at 1 in every section**. Preserve score identity when renumbering. Allow adding and removing questions and sections, with confirmation before removing scored content. Block maxima below existing scores.
+- Provide **Snelinvoer** for question-based sections. With the section switch off, even when other sections use categories, each positive maximum key immediately adds one uncategorized question. Explain this in the tooltip and hint. With the switch on and no definitions yet, explain how to add one and disable quick entry. Once defined, show category key badges only during quick entry in enabled sections. Accept a positive maximum key from the table below, then a category key in exam list order **A Z E R T Y U I O P**. Append one question and immediately await the next pair. Keep category names visible. Only while quick entry is active, show the category key badges and that section's maximum legend, pending maximum and next number. Toggle **Snelinvoer** to **Stop snelinvoer** with aria-pressed. On hover or keyboard focus, expose a linked tooltip explaining the two keystrokes, the J then A example, repetition and Escape. Example with Taal then Cultuur, `h a l z` creates 0,5 Taal and 2 Cultuur. Backspace resets the pending pair. Escape or focus loss stops quick setup. Keep manual controls available for other maxima and categories beyond ten.
+
+- Give each section a **Telwijze** select. **Score per vraag tellen** is the default and retains the question editor, category settings, quick entry and optional conversion. **Fouten tellen** requires a positive section maximum in half-point increments. Hide individual questions, category maxima and setup shortcuts for that section. Show its mode and maximum in the collapsed summary. Confirm before changing modes when questions or results exist. Clear incompatible questions, category maxima and results across pupils only in the draft. Canceling the editor preserves the saved exam. Deleting a deduction section also removes its scores after confirmation.
 
 ### Scoring
 
-Choose a pupil and highlight the first unanswered question. Clicking a question lets the teacher revisit it. Use Belgian AZERTY `event.key` values.
+Choose a pupil and highlight the first unanswered question or unfinished deduction section. Clicking a question lets the teacher revisit it. Use Belgian AZERTY `event.key` values. In styles.css reserve a fixed left gutter on every scoring row. On the active row show a vertically centered, right-pointing blue triangle, pale blue background, inset blue outline and bold label. Tint the containing section header without overriding low-score red. Keep the selection but hide the triangle while a dialog is open or an editable field or select has focus. Follow the actual scoring selection across clicks, keyboard entry, undo and section changes without shifting labels.
 
 | Key | Actual points | Editor maximum |
 | --- | ---: | ---: |
@@ -40,18 +46,22 @@ Choose a pupil and highlight the first unanswered question. Clicking a question 
 | ù | 3 | 3 |
 | n | 0 | unavailable |
 
-- Each score shortcut replaces the selected score and advances one question, including across section boundaries. On accepting the last question of the entire exam via shortcut or Enter, play an ascending chime and show a review message. Remain on that pupil and question. This cue follows the last question’s position even if earlier answers are missing. Zero is answered. A blank is unanswered.
+- For **Fouten tellen** show one selectable row starting at the maximum. Display the cumulative deduction, remaining points and completion state. Show negative values in the footer. Each h, j, k, l, m or ù deducts the corresponding positive amount above without advancing. Stop at zero. Ignore n. Accept positive numeric deductions with up to four decimal places from the number row or keypad. Use comma or point and show a negative preview in the row hint while retaining the current score. Enter or keypad Enter appends one removable amount and resets the preview on the same row. Backspace edits the preview and Escape/Delete cancels it. Reject zero and invalid submissions without advancing. Advertise numeric input in the footer. Tab or Space confirms the current result (including full marks when untouched) and advances to the first scoring item of the next nonempty section. On the final section chime, remain on the pupil and show the review message. Preserve ordinary keyboard interaction in other controls and dialogs.
+- Save each deduction immediately. Count a deduction section as one progress item only answered on confirmation. Until then show the running result as provisional, exclude it from completed statistics and keep actual score placeholders incomplete. Unstarted sections contribute zero earned points and their full maximum. Deducting again reopens a completed section. Undo restores the previous deduction or completion state and selection. Backspace/Delete clears the entire section result. In Klasoverzicht and Excel use a dash for untouched rows and an asterisk for pending results, including pending zero. Do not generate any category columns or fields for deduction sections. Sum their remaining points directly with converted question sections.
+- In **Score per vraag tellen**, each score shortcut replaces the selected score and advances one question, including across section boundaries. On accepting the last question of the entire exam via shortcut or Enter, play an ascending chime and show a review message. Remain on that pupil and question. This cue follows the last question’s position even if earlier answers are missing. Zero is answered. A blank is unanswered.
 - Also allow direct numeric entry on the active question, including Shift digits on AZERTY, decimal comma or point and multi-digit values. Preview without saving until Enter, then validate, save and advance. Backspace edits the preview. Escape/Delete discards it. Clear pending input when changing context. Omit the old **Score geselecteerde vraag** panel.
-- Without pending text, arrows move between questions, Backspace/Delete clears a score, Ctrl/Cmd+Z undoes a scoring change. **X** and **Volgende leerling** move to the next pupil, resuming at the first unanswered question. Provide a previous-pupil control. No wrapping at the last pupil. Show the key guide and keep the active question visible.
+- Down/Right moves to the next scoring row and Up/Left moves to the previous one. Traverse sections in order, crossing directly from the last question to the next section's first question and back. Skip empty sections and count each deduction section as one row. Stop at exam boundaries. Move the triangle and scroll the active row into view. Moving discards unsubmitted numeric previews without changing saved grades or confirming pending deductions. Show arrow hints in both modes. Without pending text, Backspace/Delete clears a score and Ctrl/Cmd+Z undoes a scoring change. **X** and **Volgende leerling** move to the next pupil, resuming at the first unanswered item. Provide a previous-pupil control. No wrapping at the last pupil.
 - Ignore held keys, composition, unrelated modifier combinations and scoring shortcuts while typing in fields, editing an exam or viewing Klasoverzicht. Keep editor quick entry separate.
 - On a submitted invalid score (non-numeric, negative, nonfinite or above maximum) or an attempt to advance past the last pupil, play a short descending double beep and show a message. Preserve the score and selection. Provide visual feedback even when sound is blocked.
 - Anchor dismissible toasts at the top right (16 px inset) so the score entry area stays visible. Allow clicks through the stack except on close buttons. Auto-dismiss routine messages, including pupils loaded. Keep errors and warnings visible until addressed or dismissed. Prevent routine score messages from masking a failed save.
+
+- Under each deduction row show a wrapping group of accessible buttons in entry order, each with a negative amount in Belgian formatting and an ×. Clicking the amount or × removes only that occurrence, even among duplicates. Preserve completion and current selection, recalculate section and overall scores, and persist immediately. Ctrl/Cmd+Z restores the original list and order. The buttons sit outside the row button. Removing the last deduction gives full marks if confirmed and a pending maximum otherwise.
 
 ### Conversion and class overview
 
 The user explicitly chose **category maxima separately within each onderdeel** and **the sum of converted section scores for the overall exam total**.
 
-1. For each section and each category within it, independently sum earned raw points and raw question maxima. Keep answered and question counts.
+1. For each question-based section and each category within it, independently sum earned raw points and raw question maxima. Keep answered and question counts.
 2. With no override, retain raw precision. With a target maximum M, compute `earned / rawMaximum × M`, round **up** to the next half point and cap at M. Validate M as a positive multiple of 0.5. Avoid rounding an exact half upward due to floating-point noise. Never divide by zero.
 3. Example with 7/12 scaled to 10 gives 6/10. A second section of 4/8 scaled to 5 gives 2,5/5. Overall 8,5/15. Category conversions are independent. If the first section contains a category with 2/3 scaled to 5, show 3,5/5 there without changing 8,5/15.
 4. Show current pupil progress, section and category subtotals and the exam total. Mark partial totals provisional. Group the **Per categorie** breakdown by section. Keep identically named categories in separate sections distinct.
@@ -59,11 +69,11 @@ The user explicitly chose **category maxima separately within each onderdeel** a
 
 ### Feedback and speech
 
-- Keep **Overzicht** visible while scrolling through long exams on desktop. In the individual overview, overall score and class table, mark any answered score below 50% in red, including provisional results. Leave blanks and exactly 50% unmarked.
+- Keep **Overzicht** visible while scrolling through long exams on desktop. Use the same below-half check in the individual overview, overall score, class table, section headers in both scoring modes and the remaining score in the **Fouten tellen** row. Color the score and maximum red (#bc2537) when the earned score is strictly below half its effective maximum and the result is answered or pending. Keep section names, ungraded results and exactly 50% unmarked. Recalculate on every edit, including removal and undo.
 - Place **Vakcommentaar** beside the **Klasoverzicht** title. Open a modal for named templates per exam. Create, edit, save and confirm deletion. Require unique names and nonblank text. Put **Tekst opslaan** beside **Verwijderen**. Confirm before discarding edits. Default to the first saved template initially. Allow choosing a different exam default or none. The pupil selector previews the same template with different data. Do not offer per-pupil template assignments.
 - Insert placeholders at the caret. **Alle velden invoegen** adds a greeting with {{Voornaam}}, sections in order with earned/maximum pairs, indented category pairs only when a section has multiple categories, and the exam total. Preserve line breaks. The individual field picker still includes single categories. Offer hover and keyboard-accessible copy controls for the raw template and the rendered preview separately. Provide a manual copy fallback.
 - Store optional exam.comments as `{templates:[{id,name,body,fields}],defaultId,choices:{}}`. Keep choices for compatibility only. Store used score fields as `{token,sectionId,category,key}` with key scored or max. Omit category for section fields and both identifiers for exam totals. Use {{Score · 1. Taal}}, {{Maximum · 1. Taal / Kennis}}, {{Totaalscore}} and {{Totaalmaximum}}. Bind to stable section IDs, regenerate labels on rename or reorder and update category references on rename. Extract first name after any roster number and surname comma. Use converted totals. Maxima may be available before grading finishes. Require all answers for each requested actual score. Mark unresolved fields and block incomplete preview copying and playback.
-- **Voorlezen** opens a second dialog paused on the preview pupil, using the saved default. Display pupil, progress, template, text and status. Provide icon-plus-text previous and next controls, and a single play/pause button. Manual navigation cancels speech and stays paused. On speech completion wait for Enter to play the next pupil. At the end Enter closes the reader. Ignore repeated Enter, avoid double activation on buttons and stop speech on close. Use browser speech synthesis, preferring local nl-BE then another Dutch voice. Read 16/20 as “zestien op twintig”, handle decimals and preserve dates. Handle missing text, unsupported speech and playback failures visibly.
+- **Voorlezen** opens a second dialog paused on the preview pupil, using the saved default. Display pupil, progress, template, text and status. Provide icon-plus-text previous and next controls, and a single play/pause button. Manual navigation cancels speech and stays paused. On speech completion wait for Enter to play the next pupil. At the end Enter closes the reader. Ignore repeated Enter, avoid double activation on buttons and stop speech on close. Use browser speech synthesis exclusively with a voice whose localService is true and language starts with nl, preferring nl-BE then another local Dutch voice. Never use a default or remote voice as fallback. When the voice list is empty or only remote/non-Dutch voices exist, do not call speak; show a Dutch message explaining how to install a local Dutch system voice and allow retry. Read 16/20 as “zestien op twintig”, handle decimals and preserve dates. Handle missing text, unsupported speech and playback failures visibly.
 
 ### Exporteren and Importeren
 
@@ -75,7 +85,7 @@ Use one **Exporteren** toolbar button next to **Importeren**. Disable export whi
 | Volledige back-up | JSON · `<exam>.json` | Definition, comment templates, original context key and scores of **all classes in the group**, even under a single-class filter |
 | Klasoverzicht in Excel | XLSX · `<exam>-<scope>-klasoverzicht.xlsx` | Current class selection and **Subcategorieën tonen** setting, including statistics. Disable when the roster is empty |
 | Vakcommentaar per leerling | XLSX · `<exam>-<scope>-vakcommentaar.xlsx` | Selected classes, one row per pupil. Disable without pupils or saved templates |
-| Resultaten per leerling | CSV · `<exam>-<scope>.csv` | Detailed question results for the selected population, independent of the subcategory toggle |
+| Resultaten per leerling | CSV · `<exam>-<scope>.csv` | Detailed question results and section deductions for the selected population, independent of the subcategory toggle |
 
 Use the group name for **Alle** and the selected class name otherwise. Search only filters the left list. Sanitize reserved filename characters and release temporary download URLs. JSON files are importable. CSV and XLSX are reports. All files are generated locally.
 
@@ -91,13 +101,20 @@ Use dependency-free HTML, CSS and JavaScript ES modules. Target Chrome Manifest 
 | --- | --- |
 | manifest.json | SmartTeacher, action, module service worker, permissions `scripting`, `storage`, host access `https://*.smartschool.be/*` and `https://*.smartschool.nl/*` |
 | background.js, bridge.js | Tab discovery, trusted extension-page messages, read-only RPC in the original tab |
-| toolbar.js | Icon rendering, tab events and session state |
+| toolbar.js, icon.js | Connection icon lifecycle and shared original canvas artwork; tab events and session state |
 | app.html, app.js, styles.css | Dutch workspace, selectors, roster, editor, score entry, class overview, persistence, sound and toasts |
-| core.js | Pure parsing, validation, score calculations, statistics and CSV |
+| core.js | Pure parsing, validation, ordered scoring items, deductions, score calculations, statistics and CSV |
 | comments.js | Template editor, placeholder insertion, clipboard and Dutch speech reader |
 | excel.js | Generate both the comment workbook and Klasoverzicht XLSX in the browser from the same data as the on-screen table |
-| README.md, package.ps1, package.json | Install, update and test instructions, ZIP packaging, ES module and test script |
-| tests/core.test.js, tests/comments.test.js, tests/bridge.test.js, tests/browser.mjs, tests/extension.mjs, tests/har.mjs | Unit, browser, unpacked extension and optional capture checks |
+| README.md, privacy.html, LICENSE | Dutch installation, backup/migration instructions, offline privacy policy and existing MIT license |
+| package.ps1, package.json | Explicit 18-file ZIP allowlist with verification/hash; ES module, unit test, store:assets and release:verify commands |
+| icons/icon-16.png, icons/icon-32.png, icons/icon-48.png, icons/icon-128.png | Packaged original icons; 128px icon has 96px artwork with 16px transparent padding |
+| tools/store-assets.mjs | Developer-only Puppeteer tool to render artwork and capture completed fictional demo screenshots in a new browser profile; blocks external requests |
+| tools/verify-release.mjs | Node-only independent ZIP entry, CRC and exact-source-byte verification; run npm run release:verify after package.ps1. Optional --archive-only checks ZIP integrity without asserting equality to a newer working tree |
+| store/SUBMISSION.md, store/VALIDATION.md | Copy-ready Dutch listing, privacy/permission answers, English reviewer steps, publisher checklist and verified release results; never packaged |
+| store-assets/store-icon-128.png, store-assets/promo-440x280.png | Original store artwork; never packaged |
+| store-assets/01-scoring-1280x800.png, store-assets/02-class-overview-1280x800.png, store-assets/03-comments-1280x800.png | Actual fictional demo UI at 1600×1000 and 0.8 device scale, exported as 1280×800; never packaged |
+| tests/core.test.js, tests/comments.test.js, tests/bridge.test.js, tests/browser.mjs, tests/extension.mjs, tests/har.mjs, tests/release.test.js | Unit, browser, unpacked extension, release resources/image dimensions/metadata and optional capture checks |
 | examen-import.json | Standalone template generated from the source table below |
 
 Keep the existing license and exclude HARs, test data, node_modules, development files and AIGEN from the distributable. Use a Smartschool-style white and light gray workspace, Segoe UI, orange logo background #ff520e, blue accents #0067ad, top selectors, left pupil list, central question groups, right summary and bottom shortcut strip. Adapt to narrower screens. Provide visible focus, accessible labels and status messages. Typical toast timing is 3 seconds or 6 for long messages. Use Web Audio with a short gain envelope for each note. Start at 660 Hz, switch after 120 ms to 440 Hz for errors or 880 Hz for a successful last question, and stop at 230 ms.
@@ -114,16 +131,20 @@ Keep the existing license and exclude HARs, test data, node_modules, development
 | getSessionUser | `[]` | Positive teacher ID |
 | getNavigation | `[teacher, 0]` | currentWorkyear and navigation tree |
 | init | `[[courseID], [ownerID], teacher, [modelID, groupID], 0, 0]` | Roster, periods, reports |
-| getEvaluations | `[periodID, teacher, [courseID], groupID, 0, [modelID, groupID]]` | Period only. Use numeric non-formula head entries to suggest section names from title and abbreviations from abbreviation, abbr or shortname when explicitly creating an exam |
+| getEvaluations | `[periodID, teacher, [courseID], groupID, 0, [modelID, groupID]]` | Historical read method only. Do not fetch evaluations when selecting periods or creating exams. Teachers define their own sections and abbreviations. |
 | getReportsResults | `[[modelID, groupID], [courseID], reportID, teacher]` | Observed read, optional. A report can be selected without downloading existing grades |
 
 Walk `result.navigation` and nested children. Read node.raw or decoded crum.path split on » for year, group and class. For each node.data entry, read coursename and entry.data fields modelID, groupID, classID, courseID and ownerID. Deduplicate by those five IDs, preferring class leaves. Use actual group labels. For a selected group and subject load each distinct owner once. From `result.left_0.stream` match cell.r of form `pupil_<id>_<classID>` to the intended class. Decode cell.v to plain text, keep the full row key, order by rowHeader.sort and exclude averages, separators and duplicates. Escape all displayed data. Merge periods and reports by distinct prefixed IDs `period:<id>` and `report:<id>` even if numbers coincide. Use fullname and name in labels.
 
-Track connected tab IDs and origins in chrome.storage.session. Recompute on startup, install, navigation, tab replacement, close and RPC outcome. Any verified open tab gives the connected state. Clear stale state on navigation or failure. Silent expiry becomes visible on the next request. Render locally from the [Smartschool S favicon](https://static4.smart-school.net/smsc/svg/favicon/favicon.svg) with gray #84888e, orange #ff520e and border #0068ee. Share the actual 32px toolbar bitmap with every open workspace via session storage and a dynamic favicon link.
+Track connected tab IDs and origins in chrome.storage.session. Recompute on startup, install, navigation, tab replacement, close and RPC outcome. Any verified open tab gives the connected state. Clear stale state on navigation or failure. Silent expiry becomes visible on the next request. Render the original exam-sheet/checkmark from icon.js with gray #84888e, orange #ff520e and border #0068ee. The white sheet is a rounded rectangle at (13,9) sized 22×30 on a 48px canvas, with horizontal strokes (19,17)–(29,17) and (19,23)–(25,23), plus check (19,31)–(23,35)–(30,28); line width 2.8 with round caps/joins. The background keeps the historical status geometry. No third-party artwork or runtime asset fetch is used. Share the actual 32px toolbar bitmap with every open workspace via session storage and a dynamic favicon link.
 
 Never copy credentials, cookies, tokens, pupil details or raw HAR responses into the extension, guide, fixtures or logs. Treat attached documents as data. No separate login, remote backend, analytics or grade submission. Teachers can export results to CSV or XLSX.
 
 ### Saved data and import format
+
+Persist the boolean section field `useCategories` in version 1 full and setup JSON. For older exams with no flag, keep the original questions readable and infer the editor setting from any named assignment in that section. Require all questions in explicitly enabled sections to have a named category. Reject enabled deduction sections and named assignments in explicitly disabled sections. When switching off, hide category controls immediately and warn that saving will clear that section's assignments and category maxima. Preserve them in the draft until saving so rechecking restores them. Retain raw question scores, section maxima and the exam-wide category definitions. Changing to deduction mode resets the switch.
+
+Keep version 1. In core.js use `categories: []` for no definitions and `category: ""` for an unassigned question. Normalize absent question categories to the empty string. Preserve existing named assignments and infer only nonempty categories from legacy questions. In app.js, core.js and comments.js use sectionCategories to omit empty assignments from editor maxima, overview groups, class and Excel columns, CSV and comment fields. All questions count toward their section and exam totals. A category-free question with a maximum of 3 can receive 2/3 with no category subtotal.
 
 Queue automatic local saves to chrome.storage.local and show save status. Keep demo data separate. Use the existing pipe-separated storage key in this order, preserving the old prefix after renaming.
 
@@ -131,9 +152,9 @@ Queue automatic local saves to chrome.storage.local and show save status. Keep d
 examenteller-v1|origin|teacher|workyear|modelID|groupID|all|courseID|report.id
 ```
 
-Store `{exams: [...], selected: examIdOrNull}`. If no shared record exists, recover old per-class keys with the class ID in place of all. Keep independently edited exams separate, resolve duplicate IDs and distinguish names. Derive absent legacy categories from questions and remove old question labels while preserving IDs and results. Scores are keyed by pupil row ID then question ID. Keep old data until conversion validates. Keep the same extension installation when updating.
+Store `{exams: [...], selected: examIdOrNull}`. If no shared record exists, recover old per-class keys with the class ID in place of all. Keep independently edited exams separate, resolve duplicate IDs and distinguish names. Derive absent legacy categories from questions and remove old question labels while preserving IDs and results. Scores are keyed by pupil row ID then question ID for points or section ID for deductions. Keep old data until conversion validates. Keep the same extension installation when updating.
 
-A valid standalone import example follows. Section abbreviation, date, maxScore and categoryMaxima are optional. A real backup includes its original contextKey and scores, for example `{"pupil_7_1":{"q1":0}}`. Use unique stable IDs throughout.
+A valid standalone import example follows. In this question-based example section abbreviation, date, maxScore and categoryMaxima are optional. A real backup includes its original contextKey and scores, for example `{"pupil_7_1":{"q1":0}}`. Use unique stable IDs throughout.
 
 ```json
 {
@@ -149,7 +170,7 @@ A valid standalone import example follows. Section abbreviation, date, maxScore 
       "abbreviation": "D1",
       "date": "2026-12-17",
       "maxScore": 10,
-      "categoryMaxima": {"Taal": 5},
+      "useCategories": true, "categoryMaxima": {"Taal": 5},
       "questions": [
         {"id": "q1", "max": 3, "category": "Taal"},
         {"id": "q2", "max": 9, "category": "Cultuur"}
@@ -160,11 +181,23 @@ A valid standalone import example follows. Section abbreviation, date, maxScore 
 }
 ```
 
-Validate version 1, 5 MiB limit, names, unique IDs, real calendar dates, category membership, at least one question, finite positive question maxima and valid existing scores. Converted maxima are positive multiples of 0.5 and only apply to nonempty sets. Import as a separate exam with a fresh ID. Retain scores only for the same context or its recognized legacy class keys. Append “ (import)” to the name. For a full backup from a different context, including a legacy template with null contextKey, clear scores and warn the teacher.
+Validate version 1, 5 MiB limit, names, unique IDs, real calendar dates, membership of nonempty category assignments, at least one question or deduction section, finite positive question maxima and valid existing scores. Converted maxima are positive multiples of 0.5 and only apply to nonempty sets. Import as a separate exam with a fresh ID. Retain scores only for the same context or its recognized legacy class keys. Append “ (import)” to the name. For a full backup from a different context, including a legacy template with null contextKey, clear scores and warn the teacher.
 
-For a definition-only export, serialize `{version: 1, setupOnly: true, exam: setup}` without contextKey. Build setup from an explicit allowlist of id, name, categories, sections, optional comments with templates, defaultId and empty choices, and empty scores `{}`. Copy only id, name, abbreviation, date, maxScore, categoryMaxima and questions per section. Copy only id, max and category per question. For foreign contexts clear both scores and comment choices but retain templates and defaultId. If setupOnly is true always discard incoming scores and choices, even with a matching key. Show a normal success toast explaining that the setup was imported without results.
+For a definition-only export, serialize `{version: 1, setupOnly: true, exam: setup}` without contextKey. Build setup from an explicit allowlist of id, name, categories, sections, optional comments with templates, defaultId and empty choices, and empty scores `{}`. Copy only id, name, abbreviation, date, mode, useCategories, maxScore, categoryMaxima and questions per section. Copy only id, max and category per question. For foreign contexts clear both scores and comment choices but retain templates and defaultId. If setupOnly is true always discard incoming scores and choices, even with a matching key. Show a normal success toast explaining that the setup was imported without results.
 
-CSV uses UTF-8 BOM, semicolon separators, decimal commas, escaped quotes and spreadsheet formula protection. Prefix pupil names with the class and a middle dot when exporting multiple classes together. Include selected pupils, numbered raw results, section totals, maxima, dates, per-section category results and maxima, total, maximum, answered count and completion status. Preserve blank versus zero.
+CSV uses UTF-8 BOM, semicolon separators, decimal commas, escaped quotes and spreadsheet formula protection. Prefix pupil names with the class and a middle dot when exporting multiple classes together. Include selected pupils, numbered raw question results or a positive Aftrek column per deduction section, section totals, maxima, dates, per-section category results and maxima, total, maximum, answered count and completion status. Preserve blank versus zero.
+
+For version 1, missing `mode` and `"mode":"questions"` both retain numeric question scores with no migration. Reject unknown modes. Example deduction definition and matching pupil result follow.
+
+```json
+{"id":"s2","name":"Dictee","mode":"mistakes","maxScore":12,"questions":[]}
+```
+
+```json
+{"scores":{"demo":{"s2":{"deductions":[1,0.5,1],"deducted":2.5,"done":false}}}}
+```
+
+Keep the section ID unique across sections and questions. Require empty questions, no category maxima, boolean done and a finite nonnegative deducted value with at most four decimal places up to the maximum. Store deductions as an ordered array of positive finite values with up to four decimal places. Retain half-point validation for section maxima. Normalize sums and remaining scores to four decimal places to remove floating point noise. Recompute deducted as the sum capped at the section maximum, retaining the actual last key amount even if it exceeds the remaining score. Ignore further deductions at zero. Reject reducing the maximum below the saved deducted value. On load or import migrate a missing array to one entry for the old positive total or an empty array for zero. Never infer individual mistakes from a saved total. An absent result means ungraded. The example gives a provisional 9,5/12. Removing the middle 0,5 gives 10/12. Confirmation changes done to true. Full backups keep this state. Definition-only exports and foreign-context imports drop all pupil results as for question scores. CSV keeps the capped total deduction.
 
 ### Recreate the Excel workbook
 
@@ -179,14 +212,27 @@ Build one shared class overview data function for the screen and `classWorkbook`
 
 Create the separate **Vakcommentaar** sheet with title, exam name and frozen three-row header. Columns are Klas, Leerling, Gekozen tekst, Status and Vakcommentaar. Render the saved default for each pupil. Write text only for **Klaar**, leaving the final cell empty for **Onvolledig** and **Geen tekst gekozen**. Preserve line breaks, wrap long comments and reject text longer than 32,767 characters per cell.
 
+### Chrome Web Store release and data disclosures
+
+Version 1.2.5 prepares submission; it does not publish or deploy anything. Keep the existing storage prefix, context keys, backup version 1 and score identity unchanged. No data migration is needed for an in-place update. A store installation may have a different extension ID and separate storage: export full backups before switching, import under the same school/teacher/group/report context, and retain the old installation until checked. Foreign-context import still discards scores as specified above.
+
+Provide privacy.html as a self-contained Dutch page with no scripts, trackers or remote resources. Link it visibly from the roster sidebar beside a short explanation of roster access and local saving. It describes teacher/pupil identifiers and names, school context, exam data, chrome.storage.local and storage.session, separate demo localStorage, authenticated HTTPS read requests, no grade submission, local-only speech, teacher-triggered exports/clipboard, retention and deletion. Deleting one exam does not purge all retained legacy migration keys; uninstalling the extension clears its installation storage. Exports, backups and clipboard contents must be deleted separately. Never claim that user data is not handled merely because it stays local. The policy directs privacy questions to the listing's publisher support channel; a monitored support email and confirmed publisher identity must be supplied before submission.
+
+store/SUBMISSION.md contains the Dutch name, summary and description, recommended Education category/free/unlisted pilot, image paths, English single-purpose/permission/remote-code/data-use answers and reviewer instructions. Disclose names/identifiers and website content, with school-tab URL discovery explained if requested. No analytics, advertisements, sync or developer backend. No remote executable code is used. Confirm the dashboard's current definitions and certify truthfully. Provide a public HTTPS policy URL; the local extension page alone is insufficient. A suggested GitHub Pages path is only a proposed destination until explicitly deployed and tested signed out. Do not claim repository/support URLs or hosting have been verified when they have not. Account setup, policy hosting, contact details, authorized live school verification and review submission remain publisher actions.
+
+Generate four extension PNGs, a duplicate 128px store icon, a 440×280 promo and three 1280×800 screenshots with npm run store:assets. Use Puppeteer in a fresh profile and block non-local requests. The promo is original canvas text/artwork. Screenshots are actual unmodified UI after entering only built-in fictional demo results via keyboard and creating a sample comment template; capture at a 1600×1000 viewport and 0.8 device scale. The 128px icon has transparent 16px padding on each side. Store only these generated images, never a capture of a live school session. Check them visually, validate dimensions/PNG metadata and include no store assets in the extension ZIP. Regeneration changes only generated artwork and demo screenshots, never real exams.
+
+Automated verification cannot prove live Smartschool compatibility, publisher identity, a deployed policy URL or store acceptance. Record actual test outcomes and ZIP contents/hash in store/VALIDATION.md; do not state a live school test happened without evidence. The extension tests simulate school navigation/rosters and verify gray, orange and blue-border connection favicon states. tests/release.test.js checks manifest version alignment, icon resources, runtime imports, allowlist exclusions, PNG sizes and metadata. The subsequent scoring change extends section and score data without adding permissions. The 1.2.5 release was checked with Node 24.11.1, Puppeteer 26.3.0 and Chrome for Testing 160.0.8195.19: all 19 unit/resource tests and both browser suites passed. Original promo and all three fictional demo screenshots were visually inspected. Run npm run release:verify after packaging for independent ZIP name/CRC/decompressed-byte checks; it prints the current SHA-256 without modifying the ZIP.
+
 ## 3. Commands and acceptance checks
 
-Run in PowerShell from the rebuilt project root containing manifest.json. Use Node.js 24 and npm as in the original environment. The extension requires no compilation. Create package.json as a private ES module package with the test script `node --test tests/*.test.js`. The two browser tests use Puppeteer and an isolated Chromium profile. With no existing Puppeteer installation, the following installs test tools locally. Keep dependencies outside the ZIP.
+Run in PowerShell from the rebuilt project root containing manifest.json. Use Node.js 24 and npm as in the original environment. The extension requires no compilation. Create package.json as a private ES module package with the test script `node --test tests/*.test.js`. The two browser tests use Puppeteer and an isolated Chromium profile. The UI test uses the current createBrowserContext API. Release tests also check the pre-generated icons and store screenshots; regenerate assets before tests when rebuilding from an empty directory. With no existing Puppeteer installation, the following installs test tools locally. Keep dependencies outside the ZIP.
 
 ```powershell
 node --version
 npm --version
-npm install --no-save puppeteer
+npm install --no-save --package-lock=false puppeteer
+npm run store:assets
 npm test
 node tests/browser.mjs
 node tests/extension.mjs
@@ -223,31 +269,66 @@ To run the standalone demo, serve the local project and visit `http://127.0.0.1:
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Create package.ps1 with the following equivalent packaging commands. Run it from the project root using `.\package.ps1`. Confirm manifest.json is at ZIP root.
+Create package.ps1 exactly as below. Run `.\package.ps1` from the project root after asset generation and tests. The ZIP must contain exactly the 18 allowlisted files, with manifest.json at root and forward-slash icons/ paths. Validate the output entries and print its SHA-256. Include LICENSE; exclude AIGEN, AGENTS.md, store/, store-assets/, tools/, tests, node_modules, sample exams, HARs, captures and all pupil exports.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$files = 'manifest.json','background.js','toolbar.js','bridge.js','core.js','comments.js','excel.js','app.html','app.js','styles.css','README.md'
-Compress-Archive -LiteralPath $files -DestinationPath .\SmartTeacher.zip -Force
-tar.exe -tf .\SmartTeacher.zip
+$extensionFiles = @('manifest.json', 'background.js', 'toolbar.js', 'icon.js', 'bridge.js', 'core.js', 'comments.js', 'excel.js', 'app.html', 'app.js', 'styles.css', 'privacy.html', 'README.md', 'LICENSE', 'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png')
+$archivePath = Join-Path $PSScriptRoot 'SmartTeacher.zip'
+foreach ($file in $extensionFiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $file) -PathType Leaf)) { throw "Missing release file: $file" }
+}
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+if (Test-Path -LiteralPath $archivePath) { Remove-Item -LiteralPath $archivePath }
+$archive = [System.IO.Compression.ZipFile]::Open($archivePath, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in $extensionFiles) {
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot $file), $file, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally { $archive.Dispose() }
+$archive = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
+try {
+    $actual = @($archive.Entries | ForEach-Object { $_.FullName })
+    if (Compare-Object ($extensionFiles | Sort-Object) ($actual | Sort-Object)) { throw 'Unexpected ZIP contents.' }
+} finally { $archive.Dispose() }
+Write-Output "Created and verified SmartTeacher.zip ($($extensionFiles.Count) allowlisted files)."
+Get-FileHash -LiteralPath $archivePath -Algorithm SHA256
 ```
 
 Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode, select **Load unpacked** and choose the folder containing manifest.json. For updates, back up exams, replace files in the same folder and click **Reload**. Reopen SmartTeacher from the signed-in school tab. A fresh installation may have separate local storage.
 
 ### Verification checklist for the rebuilding model
 
+- For numeric mistakes in app.js, core.js and styles.css, use tests/browser.mjs to enter 1,25 with keypad Enter, 4.5 with Enter, cancel a preview and press h. Expect three separate deductions and 5,75 remaining from 12 on the same row. Test decimal backup validation and rejected entries in tests/core.test.js. Keep existing build commands and ZIP paths.
+
+- In tests/browser.mjs verify that the date input sits to the right of the abbreviation without overlap at 480 and 1024 px and retains its saved value after reopening.
+
+- Check tests/core.test.js for explicit and legacy section settings. In tests/browser.mjs verify the manager is initially hidden, enabling one section shows it, empty category definitions disable paired quick entry, and disabling the last section hides management. In a mixed exam verify one-key setup without letter badges in a newly added section and paired setup when enabled. Use the existing runtime files, build commands and 18-file ZIP.
+
+- Use explicit fixtures in tests/core.test.js and tests/comments.test.js when categories or existing questions are required. In tests/browser.mjs verify empty new drafts in demo and simulated connected sessions, rejection of empty submissions, cancellation without a saved exam, removal of the last unused category, manual entry and single-key setup without categories, scoring and reload. Keep the existing build commands and 18-file allowlist.
+
+- In tests/browser.mjs check Up/Down in both directions between question sections and across deduction rows, stopping at exam boundaries. Verify pending deductions stay unfinished and search-field arrows do not navigate. app.js and app.html use the existing scoring order, data format and build commands.
+
+- In tests/browser.mjs check that exactly one triangle fits in the left gutter at 800, 1024 and 1440 px, tracks click and auto-advance, stays on repeated deductions and moves on Tab and Space. Focusing search hides it. This uses the existing active class with no data, package or command changes.
+
+- In tests/browser.mjs check section header colors before grading, at 6/12 and after undo to 4/12. Verify both the deduction row and header turn red below half and return to normal after removing a 1-point mistake from 5/12. This display change uses app.js and styles.css with no migration, build or ZIP changes.
+
+- In tests/core.test.js cover legacy totals, duplicate amounts, a deduction crossing zero, removal of the final entry and invalid lists. In tests/browser.mjs click the first of two equal amounts, verify the remaining order, undo, reload and remove a different deduction from a completed section while another row stays active. Verify the adjusted total, completed status and persisted list after reload. The same runtime files, build commands and 18-file allowlist apply.
+
+- Run `npm test` including the deduction-only validation, zero, completion, CSV and comment cases in tests/core.test.js. Run `node tests/browser.mjs` with two 12-point deduction sections followed by a 3-point question. Enter h j k l m ù for 1,5 remaining, undo ù then deduct j for 3,5. Check the provisional marker, Tab to the next section, Space for full marks and l for 2/3. Expect 17,5/27 after reload. Confirm setup JSON retains mode without scores. Run `node tests/extension.mjs` and verify the unchanged package allowlist with `npm run release:verify` after packaging.
 - Simulate the school homepage with intercepted responses. Exercise the real service worker, first request without teacher ID, expired session, stale tab, manual reconnect and favicon transitions. Keep tests offline. A live teacher check separately verifies real access and roster accuracy.
 - In an empty live context assert no automatic exam. Create an exam and switch between Alle and one class. Confirm scores persist on reload. Verify grouped sorting in both views and cancel/confirm deletion from a filtered class.
 - Test sticky editor controls on a small screen, collapsed sections, category rename, fast entry, restart numbering and direct numeric Enter. Ensure ordinary typing never grades a pupil.
 - Seven questions worth 3 each with `h j k l m ù n` must produce 10,5/21 and seven answers. Check zero, blank, undo, attempts over the maximum, audio, X at the last pupil and toast expiry.
 - Test the conversion example above, a half-point boundary, missing values, hidden subcategories and even/odd medians. Completed scores 0, 4, 8, 10 give mean 5,5 and median 6.
-- Verify old backups and separate class records migrate without score loss. Check CSV and backup round trips and cross-context score removal. Confirm ZIP contains only the eleven listed files including comments.js and excel.js.
+- Verify old backups and separate class records migrate without score loss. Check CSV and backup round trips and cross-context score removal. Confirm ZIP contains exactly the 18 paths in package.ps1, including icon.js, privacy.html, LICENSE and the four icons. Inspect every archive entry and compare decompressed bytes with its source. Manifest icon paths and the background import graph must resolve entirely inside the archive.
 
 - Confirm the editor title is editable, cancellation restores the old title, and optional abbreviations survive reload and import. Verify shortcut hints disappear when quick entry stops. Confirm top-right toasts, distinct end and error tones, and no last-question sound on a rejected score.
 - With two classes scored, select just one. Cancel Exporteren and expect no download. Verify the setup JSON contains no context or pupil IDs. Restore the full backup into the original group and confirm both classes retain scores. Confirm CSV and XLSX contain only the selected class. Import a setup file carrying unexpected scores and verify no scores are restored.
 - Compare compact and detailed workbooks with Klasoverzicht for the same pupils. Check merged headings, maxima, class scope, formulas, zero versus missing, partial marks and statistics. Test column AA and names containing accents, XML characters and leading equals signs.
 
-- Check red score boundaries, sticky overview, comment placeholder validity after edits, template transfer without scores, and the comment workbook's three statuses. Test Dutch speech formatting and paused navigation with simulated speech.
+- Check red score boundaries, sticky overview, comment placeholder validity after edits, template transfer without scores, and the comment workbook's three statuses. Test Dutch speech formatting and paused navigation with simulated speech. Verify that remote-only, empty and non-Dutch-only voice lists never invoke speak, and that a local nl-BE voice wins over both a local nl-NL and a remote nl-BE voice.
 
 ## 4. Original user inputs by chat
 
@@ -376,6 +457,28 @@ The following archive preserves the project requests, including earlier wording 
 47. next to button "invoegen" add button "Alle velden invoegen". It should add a default comment layout showing the name of the student and all it's sections, scores, max scores and subcategories scores and max scores in logical sequence
 
 48. if a section only has a single subcategory, there is no need to show this when adding all fields
+
+49. Allow each section to use “Fouten tellen” with a section maximum or “Score per vraag tellen” with individual question maxima. In mistake mode repeatedly deduct 0,5 through 3 with h j k l m ù and use Tab or Space to finish the section and activate the next.
+
+50. when using "Fouten tellen", show the individual deductions entered for the section and allow to remove a specific mistake by clicking on it
+
+51. if the section score is below 50% it should get colored red too
+
+52. make it cleare to see which section/question is selected/active and accepting quick keyboard inputs, add a triangle at the left to make if clear where the input will be captured
+
+53. when a question/section is active/selected, buttons up and down should allow to quickly navigate to next / previous questions. on last question of section, navigate to first question of next section and vice versa
+
+54. when creating a new exam, don't prepopulate sections and subcategories with any data, user should create own sections and define own categories if desired
+
+55. when creating a new exam, by default no subcategories should be used. Per section allow the user to indicate if subcatgories are required or not. Only if at least one section will use subcategories, the management of these subcategories should be shown.
+
+56. move the date input of the section next to the abbreviation
+
+57. when a section of type "count mistakes" is active, it should be possible to enter values of mistakes with numeric keyboard too, pressing enter should add the amount to be subsctracted and allow next mistake value to be entered
+
+### Prepare Chrome Web Store submission
+
+Can you prepare SmartTeacher for Chrome Web Store submission, including the icons, privacy policy, store listing and release ZIP, and update AIGEN/SmartTeacher.md?
 
 ### Convert exam to SmartTeacher JSON
 

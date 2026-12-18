@@ -5,7 +5,7 @@ import { readingText } from '../comments.js';
 
 test('comment totals use converted section scores and wait for complete grading', () => {
   const exam = newExam();
-  exam.sections[0].maxScore = 10;
+  exam.sections.push({ id: 'a', name: 'A', maxScore: 10, questions: [{ id: 'q1', max: 3, category: 'Taal' }] });
   exam.sections.push({ id: 'b', name: 'B', questions: [{ id: 'q2', max: 5, category: 'Taal' }] });
   const template = { body: '{{Totaalscore}}/{{Totaalmaximum}}', fields: commentFields(exam) };
   const student = { id: 'test' };
