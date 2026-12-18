@@ -59,7 +59,8 @@ try {
       getNavigation: { currentWorkyear: 'test', navigation: [{ raw: '5LA', crum: { path: 'Vijfde jaar»Latijn»5LA' },
         data: [{ coursename: 'Latijn', data: { classID: '1', groupID: '2', modelID: '3', courseID: '4', ownerID: '5' } }] }] },
       init: { left_0: { stream: [{ r: 'pupil_7_1', v: '<span>Testleerling</span>' }] }, periods: [{ id: '6', name: 'ST1' }] },
-      getEvaluations: { head: [] }
+      getEvaluations: { head: [{ title: 'Dictee', short: 'D', max: 10, evaltype: 1, periodID: '6', refID: '8' }],
+        details: { stream: [{ r: 'pupil_7_1', c: 8, v: '<span raw="6.5">6,5</span>' }] } }
     };
     return request.respond({ contentType: 'application/json', body: JSON.stringify({ session: expired ? 0 : 1, result: results[method] }) });
   });
@@ -91,6 +92,15 @@ try {
   await workspace.click('#connect');
   await workspace.waitForSelector('#connect.primary:not(:disabled)', { timeout: 5000 });
   await checkRoster();
+  await workspace.click('#open-import');
+  await workspace.click('#load-evaluations');
+  await workspace.waitForSelector('#class-overview:not([hidden])', { timeout: 5000 });
+  await workspace.waitForSelector('#class-results th[scope="colgroup"]', { timeout: 5000 });
+  assert.equal(await workspace.$eval('#class-results th[scope="colgroup"]', el => el.textContent), 'Dictee (D)');
+  assert.deepEqual(await workspace.$$eval('#class-results tbody td', cells => cells.map(c => c.innerText)), ['6,5', '6,5']);
+  await workspace.click('.student');
+  assert.equal(await workspace.$eval('.mistakes.active b', el => el.textContent), '6,5');
+  assert.equal(await workspace.$eval('[data-deduction]', el => el.firstChild.textContent.trim()), '−3,5');
   await workspace.close();
   const rpc = method => page.evaluate(async method => {
     const [tab] = await chrome.tabs.query({ url: 'https://ruusbroec.smartschool.be/*' });

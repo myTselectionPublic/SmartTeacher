@@ -33,10 +33,86 @@ export function studentsFromInit(result, classID) {
     .map(id => ({ id: String(id), name: plainText(rows.get(id).v) }));
 }
 export function reportOptions(result) {
+  const periods = result.periods ?? [];
+  function matchingPeriod(report) {
+    const normalize = value => plainText(value || '').toLowerCase().replace(/^rapport\s+/, '').trim();
+    const explicit = report.periodID ?? report.periodId;
+    if (explicit != null) return String(explicit);
+    for (const field of ['fullname', 'name']) {
+      const name = normalize(report[field]);
+      if (!name) continue;
+      const matches = periods.filter(p => normalize(p[field]) === name);
+      if (matches.length === 1) return String(matches[0].id);
+    }
+  }
   return [
-    ...(result.periods ?? []).map(p => ({ id: `period:${p.id}`, rpcId: String(p.id), kind: 'period', name: `${p.fullname || p.name} · ${p.name} (periode)` })),
-    ...(result.reports ?? []).map(p => ({ id: `report:${p.id}`, rpcId: String(p.id), kind: 'report', name: `${p.fullname || p.name} · ${p.name} (rapport)` }))
+    ...periods.map(p => ({ id: `period:${p.id}`, rpcId: String(p.id), kind: 'period', name: `${p.fullname || p.name} · ${p.name} (periode)` })),
+    ...(result.reports ?? []).map(p => ({ id: `report:${p.id}`, rpcId: String(p.id), periodId: matchingPeriod(p), kind: 'report', name: `${p.fullname || p.name} · ${p.name} (rapport)` }))
   ];
+}
+function evaluationScore(value) {
+  // The raw attribute is authoritative, including when it is empty.
+  const text = String(value ?? '');
+  const attr = text.match(/\sraw\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  const raw = attr && (attr[1] ?? attr[2] ?? attr[3]);
+  const number = (raw ?? text.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ')).trim();
+  return /^\d+(?:[.,]\d+)?$/.test(number) ? Number(number.replace(',', '.')) : null;
+}
+export function examFromEvaluations(result, name, periodId, courseId, roster = []) {
+  if (!Array.isArray(result?.head)) throw new Error('Smartschool gaf geen leesbare lijst met evaluaties terug.');
+  const exam = newExam();
+  exam.name = name;
+  const seen = new Set();
+  const headings = [];
+  for (const h of result.head) {
+    if (!h || Number(h.evaltype) !== 1 || (h.formula && h.formula !== '0')) continue;
+    if (h.periodID != null && String(h.periodID) !== String(periodId)) continue;
+    if (h.courseID != null && String(h.courseID) !== String(courseId)) continue;
+    const id = Number(h.evaluationID);
+    if (id > 0 && seen.has(id)) continue;
+    if (id > 0) seen.add(id);
+    const title = plainText(h.title || '') || `Evaluatie ${exam.sections.length + 1}`;
+    const maxScore = Number(String(h.max ?? '').replace(',', '.'));
+    if (!Number.isFinite(maxScore) || maxScore <= 0 || !Number.isInteger(maxScore * 2))
+      throw new Error(`Het maximum van “${title}” moet een positief veelvoud van 0,5 zijn. Er is geen examen aangemaakt.`);
+    const date = String(h.date || '').split(/[T ]/)[0];
+    exam.sections.push({
+      id: uid(), name: title, abbreviation: plainText(h.short || h.abbreviation || h.abbr || h.shortname || ''),
+      date: date === '0000-00-00' ? '' : date, maxScore, mode: 'mistakes', useCategories: false, questions: []
+    });
+    headings.push(h);
+  }
+  const pupils = new Set(roster.map(student => student.id));
+  const cells = (result.details?.stream ?? []).filter(cell => pupils.has(cell?.r));
+  const available = new Set(cells.map(cell => String(cell.c)));
+  const columns = new Map();
+  const matched = new Set();
+  // Prefer reference IDs. Some gradebooks key the stream by evaluation or column ID instead.
+  // Never rely on column order or give two sections the same score cell.
+  for (const key of ['refID', 'evaluationID', 'colID']) {
+    const candidates = new Map();
+    for (const [i, h] of headings.entries()) {
+      if (matched.has(i) || h[key] == null || h[key] === '') continue;
+      const column = String(h[key]);
+      if (!available.has(column) || columns.has(column)) continue;
+      candidates.set(column, candidates.has(column) ? null : i);
+    }
+    for (const [column, i] of candidates) {
+      if (i === null) continue;
+      columns.set(column, exam.sections[i]);
+      matched.add(i);
+    }
+  }
+  for (const cell of cells) {
+    const section = columns.get(String(cell.c));
+    if (!section) continue;
+    const score = evaluationScore(cell.v);
+    if (score === null || score > section.maxScore) continue;
+    const difference = Number((section.maxScore - score).toFixed(4));
+    const scores = exam.scores[cell.r] ??= {};
+    scores[section.id] = mistakeResult(section, difference ? [difference] : [], true);
+  }
+  return exam.sections.length ? validateExam(exam) : null;
 }
 export function questions(exam) { return exam.sections.flatMap(section => section.questions.map(q => ({ ...q, sectionId: section.id, sectionName: section.name }))); }
 export function scoringItems(exam) {

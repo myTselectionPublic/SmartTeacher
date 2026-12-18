@@ -5,7 +5,7 @@ Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Sm
 
 Gebruik Chrome 120 of hoger. Voor lokale installatie: pak `SmartTeacher.zip` uit naar een vaste map, open `chrome://extensions`, schakel Ontwikkelaarsmodus in en kies **Uitgepakte extensie laden** bij de map met `manifest.json`.
 
-Open je aangemelde Smartschool-tab, klik op SmartTeacher en kies richting/groep, klas, vak en rapport. Begin met **Nieuw examen** of **Importeren**. Zonder schoolaccount kun je **Probeer met voorbeeldgegevens** kiezen. Gebruik h/j/k/l/m/ù/n voor 0,5/1/1,5/2/2,5/3/0 punten, of een getal gevolgd door Enter. X gaat naar de volgende leerling.
+Open je aangemelde Smartschool-tab, klik op SmartTeacher en kies richting/groep, klas, vak en rapport. Begin met **+ Nieuwe evaluaties** of **Importeren**. Zonder schoolaccount kun je **Probeer met voorbeeldgegevens** kiezen. Gebruik h/j/k/l/m/ù/n voor 0,5/1/1,5/2/2,5/3/0 punten, of een getal gevolgd door Enter. X gaat naar de volgende leerling.
 
 Examens en scores blijven in dit browserprofiel. Maak regelmatig een volledige JSON-back-up via **Exporteren**. **Examenopbouw** bevat geen resultaten; CSV en Excel zijn rapporten. Voorlezen vereist een lokale Nederlandse systeemstem en kiest geen online terugvalstem. Zie [privacy en gegevens verwijderen](privacy.html).
 
@@ -13,9 +13,13 @@ Kies in **Vragen instellen** per onderdeel de **Telwijze**. Bij **Score per vraa
 
 Onder **Fouten tellen** zie je elke aftrek apart. Klik op een bedrag om alleen die fout te verwijderen. **Ctrl+Z** zet de fout terug. Bij oudere resultaten zie je de eerder opgeslagen totale aftrek als één bedrag.
 
-**Nieuw examen** opent een leeg ontwerp. Kies **Onderdeel toevoegen** en vul de naam in. Standaard voegt elke maximumtoets bij **Snelinvoer** meteen een vraag toe. Vink **Subcategorieën gebruiken** aan voor de onderdelen waarin elke vraag een subcategorie nodig heeft. Bovenaan verschijnt dan **Subcategorieën beheren**. Alleen in die onderdelen druk je na het maximum op de categorieletter. Het examen wordt pas bewaard wanneer je **Examen opslaan** kiest.
+**+ Nieuwe evaluaties** opent een leeg ontwerp. Kies **Onderdeel toevoegen** en vul de naam in. Standaard voegt elke maximumtoets bij **Snelinvoer** meteen een vraag toe. Vink **Subcategorieën gebruiken** aan voor de onderdelen waarin elke vraag een subcategorie nodig heeft. Bovenaan verschijnt dan **Subcategorieën beheren**. Alleen in die onderdelen druk je na het maximum op de categorieletter. Het examen wordt pas bewaard wanneer je **Examen opslaan** kiest.
+
+Kies **Importeren** en daarna **Evaluaties laden uit Smartschool** of **Examenopbouw of back-up importeren** (JSON). Bij een Smartschool-import opent het klasoverzicht. SmartTeacher maakt voor het gekozen vak en rapport een apart examen met één onderdeel **Fouten tellen** per puntenevaluatie. Naam, afkorting, datum en maximum worden overgenomen. SmartTeacher laadt ook de beschikbare scores voor de hele groep. Bij 7,25/10 zie je één aftrek van 2,75 punten. Een nul telt als nagekeken, de maximumscore heeft geen aftrek en ontbrekende scores blijven leeg. Is de rapportperiode niet eenduidig, selecteer dan de bijbehorende periode bij **Rapport / periode** en laad opnieuw.
 
 ## Updates en overstappen naar de Web Store
+
+Zie je na een update alleen de onderdelen zonder punten? Laad de extensie opnieuw via `chrome://extensions`, sluit het oude SmartTeacher-tabblad en open SmartTeacher opnieuw vanuit Smartschool. Kies opnieuw **Importeren** en **Evaluaties laden uit Smartschool**. Dit maakt een nieuw examen en laat eerder geïmporteerde examens ongemoeid. Kies **Alle** om de hele groep te bekijken.
 
 Exporteer vóór een update alle belangrijke examens als volledige JSON-back-up. Werk een uitgepakte installatie bij in dezelfde map en klik op **Opnieuw laden**. Een Web Store-installatie kan een ander extensie-ID hebben en deelt dan geen opslag met de uitgepakte installatie. Bewaar de oude installatie tot je in dezelfde Smartschool-context je back-ups hebt geïmporteerd en gecontroleerd. Een andere school-/leerkracht-/rapportcontext importeert alleen de opbouw en wist scores uit die import; het origineel blijft bestaan. Sla bewaarde exports veilig op.
 

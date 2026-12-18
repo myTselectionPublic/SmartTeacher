@@ -227,11 +227,20 @@ try {
   assert.ok(!backup.includes('"label"'));
   assert.ok(JSON.parse(backup).exam.categories.includes('Vertaling A'));
   assert.equal(JSON.parse(backup).exam.name, 'Examen Latijn · december');
+  assert.equal(await page.$eval('#new-exam', el => el.textContent), '+ Nieuwe evaluaties');
+  assert.equal(await page.$eval('#delete-exam', el => el.textContent), 'Evaluatie verwijderen');
+  assert.equal(await page.$eval('#exam-select', el => el.getAttribute('aria-label')), 'Examen');
+  await page.click('#open-import');
+  assert.equal(await page.$eval('#load-evaluations', el => el.hidden), true);
+  const [chooser] = await Promise.all([page.waitForFileChooser(), page.click('#import-file')]);
+  await chooser.cancel();
+  assert.equal(await page.$eval('#import-dialog', el => el.open), true);
   await page.evaluate(content => {
     const transfer = new DataTransfer(); transfer.items.add(new File([content], 'backup.json', { type: 'application/json' }));
     const input = document.querySelector('#import'); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true }));
   }, backup);
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('inclusief scores'));
+  assert.equal(await page.$eval('#import-dialog', el => el.open), false);
   assert.equal(await page.$$eval('#exam-select option', els => els.length), 2);
   assert.match(await page.$eval('#total', el => el.textContent), /11/);
   await page.evaluate(content => {
@@ -282,9 +291,12 @@ try {
   await page.keyboard.press('Escape');
   await page.keyboard.press('h');
   assert.deepEqual(await markedRows(), ['0']);
+  const deductionLabel = () => page.$eval('.mistakes.active .question-label', el => el.firstChild.textContent.trim());
+  assert.equal(await deductionLabel(), 'Fouten tellen: -6,25 punten');
   assert.equal(await page.$eval('.mistakes.active b', el => el.textContent), '5,75');
   assert.deepEqual(await page.$$eval('[data-deduction]', els => els.map(el => el.firstChild.textContent.trim())), ['−1,25', '−4,5', '−0,5']);
   await page.keyboard.press('Backspace');
+  assert.equal(await deductionLabel(), 'Fouten tellen: 0 punten');
   await page.keyboard.type('hjklm');
   assert.deepEqual(await markedRows(), ['0']);
   for (const [key, index] of [['ArrowDown', '1'], ['ArrowDown', '2'], ['ArrowDown', '2'], ['ArrowUp', '1'], ['ArrowUp', '0']]) {
@@ -652,8 +664,16 @@ try {
         if (params[3].join(',') !== '3,2' || params[0][0] !== '4') throw new Error('Wrong init arguments');
         result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1' }] };
       } else if (method === 'getEvaluations') {
-        if (params[0] !== '5' || params[1] !== 42) throw new Error('Wrong evaluation arguments');
-        result = { head: [{ evaltype: 1, title: 'Woordenschat', abbreviation: 'WS', max: 3 }] };
+        if (JSON.stringify(params) !== JSON.stringify(['5', 42, ['4'], '2', 0, ['3', '2']])) throw new Error('Wrong evaluation arguments');
+        window.evaluationLoads = (window.evaluationLoads || 0) + 1;
+        result = { head: window.emptyPeriod ? [] : [
+          { evaluationID: '11', refID: '21', evaltype: 1, title: 'Woordenschat', short: 'WS', max: 3, date: '2026-12-01' },
+          { evaluationID: '12', evaltype: '1', title: 'Lezen', short: 'L', max: '7,5', date: '2026-12-02' }
+        ], details: { stream: [
+          { r: 'pupil_2_2', c: '21', v: '<span raw="2.5">2,5</span>' },
+          { r: 'pupil_1_1', c: '12', v: 7.5 }
+        ] } };
+        if (window.oldBridge) delete result.details;
       } else throw new Error('Unexpected RPC');
       return { ok: true, result, origin: 'https://test.smartschool.be' };
     } }, storage: { local: { get: async key => ({ [key]: structuredClone(saved[key]) }), set: async obj => {
@@ -737,6 +757,43 @@ try {
   await connected.waitForFunction(() => document.querySelector('#report').disabled === false);
   assert.equal(await connected.$eval('#no-exams', el => el.hidden), false);
   assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
+  assert.equal(await connected.evaluate(() => window.evaluationLoads), undefined);
+  await connected.click('#show-class');
+  assert.equal(await connected.$eval('#comments', el => el.hidden), true);
+  const loadEvaluations = async () => {
+    await connected.click('#open-import');
+    assert.ok(await connected.$('#import-dialog[open] #load-evaluations'));
+    assert.equal(await connected.$('#class-overview #load-evaluations'), null);
+    await connected.click('#load-evaluations');
+    assert.equal(await connected.$eval('#import-dialog', el => el.open), false);
+    await connected.waitForFunction(() => !document.querySelector('#load-evaluations').disabled);
+  };
+  await connected.evaluate(() => { window.emptyPeriod = true; });
+  await loadEvaluations();
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
+  assert.match(await connected.$eval('#notice', el => el.textContent), /Geen puntenevaluaties/);
+  await connected.evaluate(() => { window.emptyPeriod = false; });
+  await connected.evaluate(() => { window.oldBridge = true; });
+  await loadEvaluations();
+  assert.match(await connected.$eval('#notice', el => el.textContent), /chrome:\/\/extensions/);
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
+  await connected.evaluate(() => { window.oldBridge = false; });
+  await loadEvaluations();
+  assert.deepEqual(await connected.$$eval('#class-results th[scope="colgroup"]', nodes => nodes.map(n => n.textContent)), ['Woordenschat (WS)', 'Lezen (L)']);
+  await connected.click('[data-student="pupil_2_2"]');
+  assert.equal(await connected.$$eval('.mistakes', els => els.length), 2);
+  assert.equal(await connected.$eval('#total', el => el.textContent), '2,5 / 10,5');
+  assert.equal(await connected.$eval('[data-deduction]', el => el.firstChild.textContent.trim()), '−0,5');
+  assert.equal(await connected.$eval('.section-date', el => el.textContent), '01/12/2026');
+  await connected.click('[data-question="0"]');
+  await connected.keyboard.press('j');
+  await connected.click('#show-class');
+  await loadEvaluations();
+  assert.equal(await connected.$$eval('#exam-select option', els => els.length), 2);
+  await connected.select('#exam-select', await connected.$eval('#exam-select option', el => el.value));
+  assert.equal(await connected.$eval('#class-results tbody td', el => el.textContent), '1,5*');
+  await connected.select('#class', '1');
+  assert.deepEqual(await connected.$$eval('#class-results tbody td', els => els.map(el => el.textContent)), ['—', '7,5', '7,5*']);
   // Simulate two older class-specific stores with independent scores and identical exam names.
   await connected.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('mock-group-storage'));

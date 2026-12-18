@@ -1,7 +1,7 @@
 // Read-only compatibility check. Never prints identities, cookies or request bodies.
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { navigationOptions, studentsFromInit, reportOptions } from '../core.js';
+import { navigationOptions, studentsFromInit, reportOptions, examFromEvaluations } from '../core.js';
 
 const path = process.argv[2];
 if (!path) throw new Error('Usage: node tests/har.mjs path/to/capture.har');
@@ -23,4 +23,20 @@ for (const call of calls.filter(c => c.method === 'init')) {
   inits++;
 }
 assert.ok(inits);
+let sections = 0, importedScores = 0, roster = [];
+for (const call of calls) {
+  if (call.method === 'init') roster = call.result.left_0.rowHeader.sort.filter(id => /^pupil_/.test(id)).map(id => ({ id }));
+  if (call.method !== 'getEvaluations') continue;
+  try {
+    const exam = examFromEvaluations(call.result, 'Test', call.params[0], call.params[2][0], roster);
+    sections += exam?.sections.length ?? 0;
+    for (const scores of Object.values(exam?.scores ?? {})) {
+      for (const entry of Object.values(scores)) {
+        assert.ok(entry.done && entry.deductions.length <= 1);
+        importedScores++;
+      }
+    }
+  } catch { throw new Error('Evaluation heading validation failed.'); }
+}
+console.log(`Validated ${sections} evaluation sections and ${importedScores} scores offline.`);
 console.log(`HAR compatibility passed: ${options.length} class/subject choices; ${inits} captured class loads; ${pupils} pupil rows checked. No HAR data copied into the extension.`);

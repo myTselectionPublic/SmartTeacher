@@ -22,6 +22,13 @@ export async function smartschoolRpc(method, params, teacher) {
     if (data.error || data.session === 0 || data.session === false || !Object.hasOwn(data, 'result')) {
       throw new Error('Smartschool weigerde de aanvraag. Controleer je sessie en toegang tot Skore.');
     }
-    return { ok: true, result: data.result, origin: location.origin };
+    // Only pass evaluation headers and pupil score cells, excluding aggregates and other metadata.
+    const result = method === 'getEvaluations' ? {
+      head: data.result?.head,
+      details: { stream: (data.result?.details?.stream ?? [])
+        .filter(cell => /^pupil_/.test(cell?.r))
+        .map(({ r, c, v }) => ({ r, c, v })) }
+    } : data.result;
+    return { ok: true, result, origin: location.origin };
   } catch (error) { return { ok: false, error: error.message }; }
 }

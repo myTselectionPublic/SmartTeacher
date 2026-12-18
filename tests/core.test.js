@@ -1,4 +1,4 @@
-import { commentFields, previewComment, recordMistakes, removeMistake, scoringItems } from '../core.js';
+import { commentFields, previewComment, recordMistakes, removeMistake, scoringItems, examFromEvaluations } from '../core.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from '../core.js';
@@ -192,6 +192,51 @@ test('pupil rows preserve Smartschool ordering and exclude other classes and ave
 });
 test('reports and periods remain distinct even when IDs coincide', () => {
   assert.deepEqual(reportOptions({ periods: [{ id: '1', name: 'ST1' }], reports: [{ id: '1', name: 'ST1 rapport' }] }).map(r => r.id), ['period:1', 'report:1']);
+});
+test('reports resolve a unique period without assuming matching IDs', () => {
+  const periods = [{ id: 1, name: 'A', fullname: 'Winter' }, { id: 2, name: 'B', fullname: 'Winter' }];
+  const reports = [{ id: 1, name: 'Rapport B', fullname: 'Winter' }, { id: 2, name: 'X', fullname: 'Winter' }];
+  assert.deepEqual(reportOptions({ periods, reports }).slice(2).map(r => r.periodId), ['2', undefined]);
+});
+test('import matches full pupil keys and evaluation references and distinguishes blank, zero and full marks', () => {
+  const head = [{ evaluationID: 1, refID: '9', title: 'A', max: 10, evaltype: 1 }];
+  const roster = ['pupil_1_1', 'pupil_2_1', 'pupil_3_1', 'pupil_4_1'].map(id => ({ id }));
+  const stream = [
+    { r: 'pupil_1_1', c: 9, v: '<span raw="7.25">7,25&nbsp;</span>' },
+    { r: 'pupil_1_1', c: 1, v: 5 }, { r: 'pupil_1_2', c: 9, v: 5 },
+    { r: 'pupil_2_1', c: 9, v: 0 }, { r: 'pupil_3_1', c: 9, v: '10,0' },
+    { r: 'pupil_4_1', c: 9, v: '<span raw="">0</span>' }, { r: 'clavg_1', c: 9, v: 6 }
+  ];
+  const exam = examFromEvaluations({ head, details: { stream } }, 'Test', '2', '4', roster);
+  const id = exam.sections[0].id;
+  assert.deepEqual(exam.scores, {
+    pupil_1_1: { [id]: { done: true, deducted: 2.75, deductions: [2.75] } },
+    pupil_2_1: { [id]: { done: true, deducted: 10, deductions: [10] } },
+    pupil_3_1: { [id]: { done: true, deducted: 0, deductions: [] } }
+  });
+  assert.equal(examTotals(exam, 'pupil_1_1').scored, 7.25);
+  assert.equal(examTotals(exam, 'pupil_4_1').answered, 0);
+});
+test('score columns fall back to evaluation and column IDs without guessing by order', () => {
+  const head = [1, 2, 3].map(id => ({
+    evaluationID: id, refID: id + 10, colID: 'col' + id, evaltype: 1, max: 10, title: 'Test'
+  }));
+  const stream = [{ c: 'col2', v: '<span raw=4.5>4,5</span>' }, { c: '1', v: '7' },
+    { c: '13', v: '8' }, { c: '3', v: '1' }].map(cell => ({ ...cell, r: 'pupil_1_1' }));
+  const exam = examFromEvaluations({ head, details: { stream } }, 'Test', '2', '4', [{id: 'pupil_1_1'}]);
+  assert.deepEqual(exam.sections.map(s => sectionTotals(exam, 'pupil_1_1', s).scored), [7, 4.5, 8]);
+});
+test('evaluation import keeps only distinct point headings for the selected period and subject', () => {
+  const item = { evaluationID: '1', title: '<b>Lezen</b>', short: 'L', date: '2026-12-02', max: '7.5', evaltype: '1', periodID: 2, courseID: 4 };
+  const result = { head: [item, item, { ...item, evaluationID: 2, formula: 'sum' },
+    { ...item, evaluationID: 3, periodID: 3 }, { ...item, evaluationID: 4, courseID: 7 }] };
+  const e = examFromEvaluations(result, 'Winter', '2', '4');
+  assert.deepEqual(e.scores, {});
+  assert.deepEqual(e.categories, []);
+  assert.deepEqual(e.sections, [{ id: e.sections[0].id, name: 'Lezen', abbreviation: 'L', maxScore: 7.5,
+    date: '2026-12-02', mode: 'mistakes', useCategories: false, questions: [] }]);
+  assert.equal(examFromEvaluations({ head: [] }, 'Winter', '2', '4'), null);
+  assert.throws(() => examFromEvaluations({ head: [item, { ...item, evaluationID: 5, max: 0 }] }, 'Winter', '2', '4'), /maximum/);
 });
 test('definition changes cannot silently invalidate existing scores', () => {
   const e = sampleExam(), q = e.sections[0].questions[0]; setScore(e, 'alice', q.id, 3);

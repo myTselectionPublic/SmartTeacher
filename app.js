@@ -1,4 +1,4 @@
-import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
+import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, examFromEvaluations, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
 import { classWorkbook, commentWorkbook } from './excel.js';
@@ -60,9 +60,12 @@ function refreshDisabled() {
   for (const id of ['direction', 'class', 'course', 'report']) $(id).disabled = busy || !$(id).options.length || !options.length;
   $('connect').disabled = busy;
   $('new-exam').disabled = busy || !contextKey;
-  $('show-class').hidden = !exam() || !students.length;
+  $('show-class').hidden = !contextKey || !students.length || (demo && !exam());
+  $('load-evaluations').hidden = demo;
+  $('load-evaluations').disabled = busy || !contextKey;
+  $('comments').disabled = busy || !exam();
   for (const id of ['edit-exam', 'delete-exam', 'export', 'exam-select']) $(id).disabled = busy || !exam();
-  $('import').disabled = busy || !contextKey;
+  $('open-import').disabled = $('import').disabled = busy || !contextKey;
 }
 async function run(fn) {
   if (busy) return;
@@ -334,6 +337,51 @@ $('show-class').onclick = event => {
   render();
   $('class-title').focus({ preventScroll: true });
 };
+$('open-import').onclick = () => {
+  $('import-context').textContent = `${chosen.direction} · ${chosen.course} · ${selectedReport().name}`;
+  $('import-dialog').showModal();
+};
+$('close-import').onclick = () => $('import-dialog').close();
+$('import-file').onclick = () => $('import').click();
+$('load-evaluations').onclick = () => run(async () => {
+  $('import-dialog').close();
+  const report = selectedReport();
+  if (demo || !report || !contextKey) return;
+  const periodId = report.kind === 'period' ? report.rpcId : report.periodId;
+  if (!periodId) throw new Error('Geen unieke periode gevonden voor dit rapport. Kies de bijbehorende periode bij Rapport en laad opnieuw.');
+  notice('Evaluaties uit Smartschool laden…');
+  const data = await rpc('getEvaluations', [periodId, teacher, [chosen.courseID], chosen.groupID, 0, [chosen.modelID, chosen.groupID]]);
+  setConnected(true);
+  const name = `${chosen.course} · ${report.name.split(' · ')[0]}`;
+  const imported = examFromEvaluations(data, name, periodId, chosen.courseID, roster);
+  if (!imported) return notice('Geen puntenevaluaties gevonden voor deze selectie. Er is geen examen aangemaakt.');
+  if (!Array.isArray(data.details?.stream)) {
+    throw new Error('Alleen evaluatietitels ontvangen. Laad SmartTeacher opnieuw via chrome://extensions, open de extensie opnieuw en laad de evaluaties nogmaals.');
+  }
+  let suffix = 2;
+  while (db.exams.some(e => e.name === imported.name)) imported.name = `${name} (${suffix++})`;
+  db.exams.push(imported);
+  db.selected = imported.id;
+  viewingClass = true;
+  history = [];
+  questionIndex = 0;
+  persist();
+  render();
+  const count = imported.sections.length;
+  const results = Object.values(imported.scores).reduce((sum, scores) => sum + Object.keys(scores).length, 0);
+  if (!results) {
+    const cells = data.details.stream;
+    const ids = new Set(roster.map(s => s.id));
+    const reason = !cells.length ? 'Smartschool gaf geen leerlingpunten terug.'
+      : !cells.some(cell => ids.has(cell.r)) ? 'De leerlingen uit Smartschool komen niet overeen met deze groep.'
+      : 'Geen bruikbare scores gevonden voor de geladen evaluaties.';
+    return notice(`${reason} Controleer het vak en de periode. Het nieuwe examen bevat alleen de onderdelen.`, 'warning');
+  }
+  if (!students.some(student => imported.scores[student.id])) {
+    return notice(`${results} scores geladen voor andere klassen. Kies Alle bij Klas om ze te bekijken.`, 'warning');
+  }
+  notice(`Examen “${imported.name}” aangemaakt met ${count} ${count === 1 ? 'onderdeel' : 'onderdelen'} en ${results} ${results === 1 ? 'score' : 'scores'} uit Smartschool.`);
+});
 let pendingScore = '';
 function previewScore(text) {
   const row = document.querySelector('.question.active');
@@ -355,10 +403,14 @@ function render() {
   const e = exam(), student = students.find(s => s.id === studentId);
   select('exam-select', db.exams.map(e => ({ id: e.id, name: e.name })), db.selected);
   refreshDisabled(); renderStudents();
-  $('no-exams').hidden = !contextKey || !!e;
-  $('empty').hidden = !$('no-exams').hidden || (!!e && !!student);
+  const overview = viewingClass && !!contextKey && !!student && (!!e || !demo);
+  $('no-exams').hidden = !contextKey || !!e || overview;
+  $('empty').hidden = !$('no-exams').hidden || (!!e && !!student) || overview;
   $('scoring').hidden = viewingClass || !e || !student;
-  $('class-overview').hidden = !viewingClass || !e || !student;
+  $('class-overview').hidden = !overview;
+  $('comments').hidden = $('show-categories').closest('label').hidden = !e;
+  classContainer.hidden = $('class-legend').hidden = !e;
+  if (overview && !e) $('class-context').textContent = `${classLabel()} · ${selectedReport().name} · Kies Importeren om evaluaties en scores te laden.`;
   $('show-class').setAttribute('aria-current', viewingClass ? 'page' : 'false');
   if (!e || !student) return;
   if (viewingClass) return renderClassOverview();
@@ -386,7 +438,7 @@ function render() {
         return `<button type="button" data-item="${itemIndex}" data-deduction="${i}" title="${label}" aria-label="${label}">−${fmt(amount)} <span aria-hidden="true">×</span></button>`;
       }).join('');
       return `<section class="section">${header}<button class="question mistakes ${active ? 'active' : ''}" data-question="${itemIndex}" aria-pressed="${active}">
-        <span class="question-label">Fouten tellen · ${fmt(entry?.deducted ?? 0)} punten aftrek
+        <span class="question-label">Fouten tellen: ${entry?.deducted ? fmt(-entry.deducted) : '0'} punten
           <span class="question-category">${entry?.done ? 'Afgerond' : 'Tab of spatie om af te ronden'}</span>
         </span><span class="question-score ${scoreClass}"><b>${fmt(s.maxScore - (entry?.deducted ?? 0))}</b><em> / ${fmt(s.maxScore)}</em></span>
       </button>${chips ? `<div class="deductions" role="group" aria-label="Fouten in ${escape(s.name)}">${chips}</div>` : ''}</section>`;
@@ -874,6 +926,7 @@ $('backup').onclick = () => download(`${exam().name}.json`, JSON.stringify({ ver
 $('csv').onclick = () => download(`${exam().name}-${classLabel()}.csv`, csvExport(exam(), students.map(s => ({ ...s, name: studentLabel(s) }))), 'text/csv;charset=utf-8');
 $('import').onchange = event => run(async () => {
   const file = event.target.files[0]; event.target.value = ''; if (!file) return;
+  $('import-dialog').close();
   if (!contextKey) throw new Error('Selecteer eerst een klas en rapport.');
   if (file.size > 5 * 1024 * 1024) throw new Error('Dit bestand is te groot (maximaal 5 MB).');
   const data = JSON.parse(await file.text());

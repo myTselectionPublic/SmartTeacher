@@ -19,8 +19,16 @@
       <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
       <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Bij verbinden leest SmartTeacher naam-/klasgegevens en je puntenboekindeling uit Smartschool. Examens en scores blijven in dit browserprofiel. Geen automatische verzending van scores.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy en gegevens verwijderen</a></p></aside>
     <main>
-      <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><button id="delete-exam" class="remove" disabled>Examen verwijderen</button><div class="spacer"></div><button id="export" aria-haspopup="dialog" aria-controls="export-dialog" disabled>Exporteren</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label></div>
-      <div id="no-exams" class="empty" hidden><h1>Nog geen examens</h1><p>Kies + Nieuw examen of importeer een back-up.</p></div>
+      <div class="exam-toolbar">
+        <select id="exam-select" aria-label="Examen" disabled></select>
+        <button id="new-exam" disabled>+ Nieuwe evaluaties</button>
+        <button id="edit-exam" disabled>Vragen instellen</button>
+        <button id="delete-exam" class="remove" disabled>Evaluatie verwijderen</button>
+        <div class="spacer"></div>
+        <button id="export" aria-haspopup="dialog" aria-controls="export-dialog" disabled>Exporteren</button>
+        <button id="open-import" aria-haspopup="dialog" aria-controls="import-dialog" disabled>Importeren</button>
+      </div>
+      <div id="no-exams" class="empty" hidden><h1>Nog geen examens</h1><p>Kies + Nieuwe evaluaties om zelf te beginnen of Importeren om bestaande evaluaties te laden.</p></div>
       <section id="class-overview" aria-labelledby="class-title" hidden>
         <div class="class-heading">
           <div>
@@ -33,7 +41,7 @@
           <label><input id="show-categories" type="checkbox" checked aria-controls="class-results">Subcategorieën tonen</label>
         </div>
         <div class="class-scroll" tabindex="0"><table id="class-results" aria-labelledby="class-title"></table></div>
-        <p class="muted">— Geen score ingevoerd · * Voorlopige score. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee.</p>
+        <p class="muted" id="class-legend">— Geen score ingevoerd · * Voorlopige score. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee.</p>
       </section>
       <div id="empty" class="empty"><span class="empty-icon">Σ</span><h1>Meer aandacht voor het nakijken.</h1><p>Kies je richting, klas, vak en rapport.<br>Stel je vragen in en tel punten met één toetsaanslag.</p><button id="demo">Probeer met voorbeeldgegevens</button></div>
       <section id="scoring" hidden>
@@ -106,6 +114,21 @@
         Volgende leerling<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
       </button>
     </div>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <div class="dialog-heading">
+      <h2 id="import-title">Importeren</h2>
+      <button id="close-import" aria-label="Sluiten" autofocus>✕</button>
+    </div>
+    <button id="load-evaluations" class="export-option">
+      <strong>Evaluaties laden uit Smartschool</strong><span>Smartschool</span>
+      <small>Maak een nieuw examen met de evaluaties en beschikbare scores van de hele groep. <b id="import-context"></b></small>
+    </button>
+    <button id="import-file" class="export-option">
+      <strong>Examenopbouw of back-up importeren</strong><span>JSON</span>
+      <small>Kies een SmartTeacher-bestand. Scores worden alleen hersteld voor dezelfde groep, hetzelfde vak en dezelfde rapportperiode.</small>
+    </button>
+    <input id="import" type="file" accept=".json,application/json" hidden>
   </dialog>
   <dialog id="export-dialog" aria-labelledby="export-title" aria-describedby="export-name">
     <form method="dialog">
