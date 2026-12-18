@@ -67,6 +67,20 @@ try {
       return panel.top >= 0 && panel.bottom <= footer.top && question.bottom <= footer.top &&
         (question.right <= panel.left || question.top >= panel.bottom);
     }), `Overzicht and active question visible at ${width}px`);
+    assert.ok(await page.evaluate(() => {
+      const panel = document.querySelector('.summary');
+      const label = panel.querySelector('.summary-row span');
+      const score = panel.querySelector('.summary-row strong');
+      label.textContent = 'Woordenschat en thematische werkwoorden';
+      score.textContent = '32,5 / 40';
+      const range = document.createRange();
+      range.selectNodeContents(score);
+      if (range.getClientRects().length !== 1) return false;
+      range.selectNodeContents(label);
+      if (innerWidth >= 1440 && range.getClientRects().length !== 1) return false;
+      label.textContent = 'W'.repeat(100);
+      return panel.scrollWidth <= panel.clientWidth && label.getBoundingClientRect().right < score.getBoundingClientRect().left;
+    }), `Overzicht keeps scores together and wraps only long labels at ${width}px`);
     await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control');
   }
   await page.setViewport({ width: 1440, height: 1100 });
@@ -385,9 +399,10 @@ try {
     assert.ok(await scaled.$eval('.edit-section-top', row => {
       const abbreviation = row.querySelector('[data-field="abbreviation"]').getBoundingClientRect();
       const date = row.querySelector('[data-field="date"]').getBoundingClientRect();
-      return Math.abs(abbreviation.bottom - date.bottom) < 1 && abbreviation.right < date.left &&
+      const sameHeight = [...row.querySelectorAll('input, button')].every(el => el.getBoundingClientRect().height === date.height);
+      return sameHeight && Math.abs(abbreviation.bottom - date.bottom) < 1 && abbreviation.right < date.left &&
         date.right <= row.getBoundingClientRect().right + 1;
-    }), `Date beside abbreviation at ${width}px`);
+    }), `Date beside abbreviation and as tall as the other section controls at ${width}px`);
   }
   const categoryTop = () => scaled.$eval('#categories', el => el.getBoundingClientRect().top);
   const initialTop = await categoryTop();

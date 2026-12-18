@@ -31,7 +31,7 @@ button,.button,select{line-height:18px}
 .section-date{display:block;font-weight:400;margin-top:5px}
 .category-section{margin-bottom:14px}
 .category-section>strong{font-size:11px;color:var(--muted)}
-select{height:38px;padding-top:9px;padding-bottom:9px}
+select,.edit-section-top input,.edit-section-top button{height:38px;padding-top:9px;padding-bottom:9px}
 #show-class{display:block;color:var(--accent);font-weight:600;text-decoration:none;padding:12px;margin-bottom:20px;border:1px solid var(--border);border-radius:7px}
 #show-class:hover,#show-class[aria-current="page"]{background:#e5f3ff;border-color:#91a0af}
 .student-class{margin:10px 0 0;padding:6px 9px;border-bottom:1px solid var(--border);font-size:12px;color:var(--accent)}
@@ -48,8 +48,14 @@ body:not(:has(dialog[open],input:focus,textarea:focus,select:focus,[contentedita
   border-block:8px solid transparent;border-left:12px solid var(--accent);pointer-events:none
 }
 .summary{position:sticky;top:16px;z-index:1;max-height:calc(100dvh - var(--footer-height,85px) - 32px);overflow-y:auto}
+.summary-row{align-items:baseline}
+.summary-row span{min-width:0;overflow-wrap:anywhere}
+.summary-row strong{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(min-width:900px){
+  .scoring-layout{grid-template-columns:minmax(0,1fr) clamp(280px,32%,420px)}
+}
 @media(min-width:900px) and (max-width:1100px){
-  .scoring-layout{grid-template-columns:minmax(0,1fr) 220px;gap:16px}
+  .scoring-layout{gap:16px}
   .summary{display:block}
 }
 @media(max-width:899px){

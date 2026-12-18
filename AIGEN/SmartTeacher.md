@@ -74,6 +74,7 @@ The user explicitly chose **category maxima separately within each onderdeel** a
 
 ### Feedback and speech
 
+- At viewport widths of 900px and above, give **Overzicht** 32% of the scoring grid width, bounded between 280px and 420px. Below 900px retain the sticky panel above the questions. Right-align each earned score and maximum together on one line. Let long section and category names wrap within the remaining space.
 - Keep **Overzicht** visible while scrolling through long exams on desktop. Use the same below-half check in the individual overview, overall score, class table, section headers in both scoring modes and the remaining score in the **Fouten tellen** row. Color the score and maximum red (#bc2537) when the earned score is strictly below half its effective maximum and the result is answered or pending. Keep section names, ungraded results and exactly 50% unmarked. Recalculate on every edit, including removal and undo.
 - Place **Vakcommentaar** beside the **Klasoverzicht** title. Open a modal for named templates per exam. Create, edit, save and confirm deletion. Require unique names and nonblank text. Put **Tekst opslaan** beside **Verwijderen**. Confirm before discarding edits. Default to the first saved template initially. Allow choosing a different exam default or none. The pupil selector previews the same template with different data. Do not offer per-pupil template assignments.
 - Insert placeholders at the caret. **Alle velden invoegen** adds a greeting with {{Voornaam}}, sections in order with earned/maximum pairs, indented category pairs only when a section has multiple categories, and the exam total. Preserve line breaks. The individual field picker still includes single categories. Offer hover and keyboard-accessible copy controls for the raw template and the rendered preview separately. Provide a manual copy fallback.
@@ -311,6 +312,8 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 
 ### Verification checklist for the rebuilding model
 
+- In tests/browser.mjs check that **Overzicht** keeps `32,5 / 40` on one line at 1440, 1024 and 800px, fits a typical long section name beside it at 1440px and wraps unbroken names without horizontal scrolling.
+
 - Check the toolbar text and accessible selector name in tests/browser.mjs. Verify JSON file picker cancellation, successful import and demo visibility. In tests/extension.mjs open Importeren directly from an empty context, choose Smartschool and check the visible class table. Keep the existing data format, permissions, build commands and 18-file allowlist.
 
 - Check stale extension handling in tests/browser.mjs. If the background script returns headings without a score stream, explain how to reload the extension and do not save a misleading empty exam. For an empty stream, unmatched roster, unusable values or results outside the class filter, show a persistent Dutch warning. Verify both visible section and total cells in tests/extension.mjs and alternate IDs in tests/core.test.js. No storage migration or permission change. Keep the historical submission ZIP separate. To distribute the updated local build, run package.ps1 and release:verify in a separate staging directory with the allowlisted files and verification tools, then copy its verified ZIP to dist/SmartTeacher-score-import.zip.
@@ -319,7 +322,7 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 
 - For numeric mistakes in app.js, core.js and styles.css, use tests/browser.mjs to enter 1,25 with keypad Enter, 4.5 with Enter, cancel a preview and press h. Expect three separate deductions and 5,75 remaining from 12 on the same row. Test decimal backup validation and rejected entries in tests/core.test.js. Keep existing build commands and ZIP paths.
 
-- In tests/browser.mjs verify that the date input sits to the right of the abbreviation without overlap at 480 and 1024 px and retains its saved value after reopening.
+- In **Vragen instellen**, use a shared 38px height for **Onderdeel**, **Afkorting**, **Datum** and **Verwijder onderdeel**. In tests/browser.mjs verify equal rendered heights and that the date sits to the right of the abbreviation without overlap at 480 and 1024 px. Check the saved date after reopening.
 
 - Check tests/core.test.js for explicit and legacy section settings. In tests/browser.mjs verify the manager is initially hidden, enabling one section shows it, empty category definitions disable paired quick entry, and disabling the last section hides management. In a mixed exam verify one-key setup without letter badges in a newly added section and paired setup when enabled. Use the existing runtime files, build commands and 18-file ZIP.
 
@@ -504,6 +507,10 @@ The following archive preserves the project requests, including earlier wording 
 62. move button "Evaluaties laden uit Smartschool" to be shown in popup shown when "importeren" button is used. Remove label "Examen" and rename button "+ Nieuw examen" to "+ Nieuwe evaluaties"
 
 63. rename button "Examen verwijderen" into "Evaluatie verwijderen"
+
+64. make sure the side box "Overzicht" is wide enough to show the results well per line, see screenshot current example which is too narrow
+
+65. in popup setup of questions, make sure the date input field has same height as other input fields and buttons
 
 ### Prepare Chrome Web Store submission
 
