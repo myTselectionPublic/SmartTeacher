@@ -16,11 +16,15 @@ test('bridge uses same-origin authenticated requests with the captured RPC forma
   try { assert.equal((await smartschoolRpc('getNavigation', [42, 0], 42)).ok, true); }
   finally { globalThis.fetch = oldFetch; delete globalThis.location; }
 });
-test('bridge blocks writes and unrelated hosts and handles expired sessions', async () => {
+test('bridge blocks unscoped writes and unrelated hosts and handles expired sessions', async () => {
   const oldFetch = globalThis.fetch;
   globalThis.location = { protocol: 'https:', hostname: 'example.smartschool.be' };
   globalThis.fetch = async () => { throw new Error('Should not fetch'); };
   assert.equal((await smartschoolRpc('setScore', [], 42)).ok, false);
+  for (const method of ['saveEvaluation', 'saveGrade']) {
+    assert.equal((await smartschoolRpc(method, [], 42)).ok, false);
+    assert.equal((await smartschoolRpc(method, [], 42, 'https://other.smartschool.be')).ok, false);
+  }
   globalThis.location.hostname = 'smartschool.be.example.com';
   assert.equal((await smartschoolRpc('getSessionUser', [])).ok, false);
   globalThis.location.hostname = 'example.smartschool.be';

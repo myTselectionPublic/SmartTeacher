@@ -58,6 +58,75 @@ function evaluationScore(value) {
   const number = (raw ?? text.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ')).trim();
   return /^\d+(?:[.,]\d+)?$/.test(number) ? Number(number.replace(',', '.')) : null;
 }
+function sameEvaluation(header, item) {
+  return plainText(header.title ?? '').toLocaleLowerCase('nl') === item.name.toLocaleLowerCase('nl') &&
+    String(header.date ?? '').slice(0, 10) === item.date;
+}
+
+export function evaluationPlan(exam, pupils, today, headers) {
+  const plan = [];
+  for (const section of exam.sections) {
+    const item = { name: section.name.trim(), abbreviation: section.abbreviation || '', date: section.date || today,
+      max: sectionTotals(exam, pupils[0].id, section).max, marks: [] };
+    for (const pupil of pupils) {
+      const t = sectionTotals(exam, pupil.id, section);
+      if (t.count && t.answered === t.count && !t.pending && t.scored >= 0 && t.scored <= item.max)
+        item.marks.push({ row: pupil.id, value: t.scored });
+    }
+    if (headers.some(h => sameEvaluation(h, item))) item.skip = 'Bestaat al';
+    else if (!Number.isInteger(item.max) || item.max <= 0) item.skip = 'Kies een positief geheel maximum in Vragen instellen';
+    else if (plan.some(p => p.name.toLowerCase() === item.name.toLowerCase() && p.date === item.date))
+      throw new Error('Gebruik verschillende namen voor onderdelen op dezelfde datum.');
+    plan.push(item);
+  }
+  return plan;
+}
+
+export async function sendEvaluations(items, context, rpc, progress, update = () => {}) {
+  const { teacher, course, period, classes } = context;
+  const path = [course.modelID, course.groupID];
+  const read = async () => {
+    const data = await rpc('getEvaluations', [period, teacher, [course.courseID], course.groupID, 0, path]);
+    if (!Array.isArray(data?.head) || !Array.isArray(data.details?.stream) || Number(data.periodStatus ?? 0) !== 0)
+      throw new Error('De periode is gesloten of kon niet worden gecontroleerd.');
+    return data;
+  };
+  if (String(await rpc('getSessionUser', [])) !== String(teacher)) throw new Error('De aangemelde leerkracht is gewijzigd.');
+  for (const item of items) {
+    if (item.skip) continue;
+    update(item.name);
+    const before = await read();
+    if (before.head.some(h => sameEvaluation(h, item))) throw new Error('Deze evaluatie bestaat inmiddels al.');
+    const result = await rpc('saveEvaluation', [0, course.ownerID, teacher, course.courseID, course.course,
+      item.name, item.abbreviation, period, item.date, String(item.max), '', '', 0, [], path, null, null, '', null, 1]);
+    if (Number(result?.state) !== 1) throw new Error('Smartschool bevestigde de nieuwe evaluatie niet.');
+    progress.created++;
+    const after = await read();
+    const matches = after.head.filter(h => sameEvaluation(h, item) && Number(h.evaltype) === 1 &&
+      String(h.periodID) === String(period) && String(h.courseID) === String(course.courseID) &&
+      Number(h.max) === item.max && Number(h.refID) > 0 && Number(h.public) === 0 &&
+      !before.head.some(old => String(old.refID) === String(h.refID)));
+    if (matches.length !== 1) throw new Error('De nieuwe evaluatie kon niet eenduidig worden herkend.');
+    const column = String(matches[0].refID);
+    // A group column can address a different evaluation and owner in each class.
+    const targets = item.marks.map(({ row, value }) => {
+      const cells = after.details.stream.filter(c => c.r === row && String(c.c) === column);
+      const cell = cells[0], routing = cell?.p;
+      if (cells.length !== 1 || !routing || Number(routing[0]) !== 1 || routing[1] == null || !(routing[2] > 0 && routing[3] > 0) ||
+        !classes.some(c => String(c.classID) === row.split('_')[2] && String(c.ownerID) === String(routing[3])) ||
+        !(cell.v === '' || /\sraw\s*=\s*(?:""|'')/i.test(cell.v)))
+        throw new Error('Een leerling kon niet veilig aan een leeg scoreveld worden gekoppeld.');
+      return [column, row, String(value), teacher, 0, 0, 0, String(routing[1]), path, String(routing[2]), String(routing[3])];
+    });
+    for (const args of targets) {
+      const saved = await rpc('saveGrade', args);
+      if (Number(saved?.savedState) !== 1) throw new Error('Smartschool bevestigde een score niet.');
+      progress.saved++;
+      update(item.name);
+    }
+  }
+}
+
 export function examFromEvaluations(result, name, periodId, courseId, roster = []) {
   if (!Array.isArray(result?.head)) throw new Error('Smartschool gaf geen leesbare lijst met evaluaties terug.');
   const exam = newExam();

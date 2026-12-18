@@ -51,10 +51,14 @@ try {
   const school = await browser.newPage();
   await school.setRequestInterception(true);
   let expired = false;
+  const writes = [];
   school.on('request', request => {
     if (request.isNavigationRequest()) return request.respond({ contentType: 'text/html', body: '<title>Test</title>' });
     const method = new URLSearchParams(request.postData()).get('rpc_method');
+    const args = JSON.parse(new URLSearchParams(request.postData()).get('rpc_params'));
+    if (method === 'saveEvaluation' || method === 'saveGrade') writes.push({ method, args });
     const results = {
+      saveEvaluation: { state: 1 }, saveGrade: { savedState: 1 },
       getSessionUser: 42,
       getNavigation: { currentWorkyear: 'test', navigation: [{ raw: '5LA', crum: { path: 'Vijfde jaar»Latijn»5LA' },
         data: [{ coursename: 'Latijn', data: { classID: '1', groupID: '2', modelID: '3', courseID: '4', ownerID: '5' } }] }] },
@@ -62,6 +66,12 @@ try {
       getEvaluations: { head: [{ title: 'Dictee', short: 'D', max: 10, evaltype: 1, periodID: '6', refID: '8' }],
         details: { stream: [{ r: 'pupil_7_1', c: 8, v: '<span raw="6.5">6,5</span>' }] } }
     };
+    if (writes.length) {
+      const { args: created } = writes[0];
+      results.getEvaluations.head.push({ title: created[5], short: created[6], date: created[8], max: created[9],
+        periodID: '6', courseID: '4', evaltype: 1, refID: '9', public: '0' });
+      results.getEvaluations.details.stream.push({ r: 'pupil_7_1', c: 9, v: '<div raw=""></div>', p: [1, 0, 17, 5] });
+    }
     return request.respond({ contentType: 'application/json', body: JSON.stringify({ session: expired ? 0 : 1, result: results[method] }) });
   });
   await school.goto('https://ruusbroec.smartschool.be/');
@@ -101,6 +111,30 @@ try {
   await workspace.click('.student');
   assert.equal(await workspace.$eval('.mistakes.active b', el => el.textContent), '6,5');
   assert.equal(await workspace.$eval('[data-deduction]', el => el.firstChild.textContent.trim()), '−3,5');
+  await workspace.click('#edit-exam');
+  await workspace.$eval('[data-field="name"]', el => { el.value = 'Nieuw dictee'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await workspace.click('#exam-form button[type="submit"]');
+  await workspace.click('#show-class');
+  await workspace.click('#push');
+  await workspace.waitForSelector('#push-dialog[open]', { timeout: 3000 });
+  assert.match(await workspace.$eval('#push-list', el => el.textContent), /Nieuw dictee.*1 van 1 scores/);
+  await workspace.click('#push-cancel');
+  assert.deepEqual(writes, []);
+  await workspace.click('#push');
+  await workspace.waitForSelector('#push-dialog[open]');
+  assert.deepEqual(writes, []);
+  await workspace.click('#push-confirm');
+  await workspace.waitForFunction(() => document.querySelector('#push-cancel').textContent === 'Sluiten', { timeout: 5000 });
+  assert.match(await workspace.$eval('#push-status', el => el.textContent), /^Smartschool bevestigde 1 van 1.*1 van 1/);
+  assert.deepEqual(writes.map(w => w.method), ['saveEvaluation', 'saveGrade']);
+  assert.deepEqual(writes[0].args.slice(0, 8), [0, '5', 42, '4', 'Latijn', 'Nieuw dictee', 'D', '6']);
+  assert.equal(writes[0].args[12], 0);
+  assert.deepEqual(writes[1].args, ['9', 'pupil_7_1', '6.5', 42, 0, 0, 0, '0', ['3', '2'], '17', '5']);
+  await workspace.click('#push-cancel');
+  await workspace.click('#push');
+  await workspace.waitForSelector('#push-dialog[open]');
+  assert.equal(await workspace.$eval('#push-confirm', el => el.hidden), true);
+  assert.match(await workspace.$eval('#push-list', el => el.textContent), /Bestaat al/);
   await workspace.close();
   const rpc = method => page.evaluate(async method => {
     const [tab] = await chrome.tabs.query({ url: 'https://ruusbroec.smartschool.be/*' });

@@ -14,7 +14,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     const results = await chrome.scripting.executeScript({
       target: { tabId: message.tabId }, world: 'MAIN',
       // The first request discovers the teacher. Chrome rejects undefined script arguments.
-      func: smartschoolRpc, args: [message.method, message.params, message.teacher ?? null]
+      func: smartschoolRpc, args: [message.method, message.params, message.teacher ?? null, message.expectedOrigin ?? null]
     });
     return results[0]?.result ?? { ok: false, error: 'Geen antwoord van de Smartschool-tab.' };
   })().catch(error => {
@@ -26,7 +26,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     return { ok: false, error: `Chrome kon ${message.method} niet uitvoeren. ${detail}` };
   })
     .then(result => {
-      if (!result.ok || message.method === 'getSessionUser') refresh(message.tabId);
+      if (!result.ok || (message.method === 'getSessionUser' && !message.expectedOrigin)) refresh(message.tabId);
       else if (message.method === 'getNavigation' && result.result?.navigation?.length) refresh(message.tabId, result.origin);
       respond(result);
     });

@@ -17,7 +17,7 @@
   <div class="workspace">
     <aside>
       <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
-      <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Bij verbinden leest SmartTeacher naam-/klasgegevens en je puntenboekindeling uit Smartschool. Examens en scores blijven in dit browserprofiel. Geen automatische verzending van scores.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy en gegevens verwijderen</a></p></aside>
+      <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Bij verbinden leest SmartTeacher naam-/klasgegevens en je puntenboekindeling uit Smartschool. Examens en scores worden lokaal bewaard. Alleen na bevestiging in Klasoverzicht stuur je evaluaties en scores naar Smartschool.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy en gegevens verwijderen</a></p></aside>
     <main>
       <div class="exam-toolbar">
         <select id="exam-select" aria-label="Examen" disabled></select>
@@ -35,6 +35,7 @@
             <div class="class-title-row">
               <h1 id="class-title" tabindex="-1">Klasoverzicht</h1>
               <button id="comments" aria-haspopup="dialog">Vakcommentaar</button>
+              <button id="push" aria-haspopup="dialog" aria-controls="push-dialog" hidden>Naar Smartschool</button>
             </div>
             <div id="class-context"></div>
           </div>
@@ -113,6 +114,17 @@
       <button id="reader-next" class="with-icon">
         Volgende leerling<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
       </button>
+    </div>
+  </dialog>
+  <dialog id="push-dialog" aria-labelledby="push-title">
+    <h2 id="push-title">Evaluaties aanmaken in Smartschool?</h2>
+    <p id="push-context"></p>
+    <p id="push-warning"><strong>Let op!</strong> Je maakt nieuwe, niet-gepubliceerde evaluaties aan voor de hele groep. Je kunt dit niet ongedaan maken in SmartTeacher. Alleen definitieve onderdeelscores van de geselecteerde klas(sen) worden verstuurd. Bestaande evaluaties, voorlopige en ontbrekende scores worden overgeslagen.</p>
+    <ul id="push-list"></ul>
+    <p id="push-status" role="status"></p>
+    <div class="dialog-actions">
+      <button id="push-cancel" autofocus>Annuleren</button>
+      <button id="push-confirm" class="primary">Aanmaken en scores versturen</button>
     </div>
   </dialog>
   <dialog id="import-dialog" aria-labelledby="import-title">

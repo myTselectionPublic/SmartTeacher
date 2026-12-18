@@ -23,7 +23,7 @@ SmartTeacher helpt leerkrachten om examens vlot na te kijken bij hun Smartschool
 
 Voor je eigen klassen heb je een bestaande Smartschool-aanmelding en toegang tot Skore nodig. Open je aangemelde schooltab en klik op SmartTeacher. Je kunt de functies ook zonder schoolaccount proberen met fictieve voorbeeldgegevens.
 
-Examens, punten en sjablonen worden lokaal bewaard in je browserprofiel. SmartTeacher heeft geen eigen backend, advertenties of analytics. Alleen leesaanvragen naar je Smartschool-omgeving worden uitgevoerd; punten worden niet teruggeschreven naar Smartschool. Exporteren en kopiëren gebeuren op jouw verzoek. Maak regelmatig een JSON-back-up.
+Examens, punten en sjablonen worden lokaal bewaard in je browserprofiel. SmartTeacher heeft geen eigen backend, advertenties of analytics. Via Klasoverzicht kun je na bevestiging nieuwe evaluaties en definitieve onderdeelscores naar je Smartschool-omgeving sturen. Exporteren en kopiëren gebeuren op jouw verzoek. Maak regelmatig een JSON-back-up.
 
 Voorlezen vereist een Nederlandse stem die de browser als lokaal meldt. Zonder geschikte lokale stem start het voorlezen niet.
 
@@ -43,17 +43,17 @@ Artwork is original canvas drawing from `icon.js`. Screenshots show the actual b
 
 ## Privacy practices — ready-to-paste answers
 
-**Single purpose:** Help teachers grade exams for their existing Smartschool classes by entering question scores, calculating section/category totals and producing class reports and feedback locally.
+**Single purpose:** Help teachers grade exams for their Smartschool classes, calculate results, produce class reports and feedback locally, and submit new evaluations and completed section scores to Smartschool after confirmation.
 
-**scripting:** Execute a bundled, read-only RPC adapter inside the teacher's signed-in Smartschool tab. This reuses the site's existing authenticated session to load the teacher's navigation, roster, evaluation headings and available pupil scores. Only five explicitly allowlisted read methods are accepted. No grades are submitted.
+**scripting:** Execute a bundled RPC adapter inside the teacher's signed-in Smartschool tab. This reuses the site's existing authenticated session to load the teacher's navigation, roster, evaluation headings and available pupil scores. Five read methods are allowed. After explicit confirmation, saveEvaluation creates unpublished evaluations and saveGrade submits completed section scores to the selected school.
 
 **storage:** Save exam definitions, scores, comment templates and selected exam in chrome.storage.local for persistence across workspace reloads. Keep tab connection state and the generated favicon in chrome.storage.session. No chrome.storage.sync is used.
 
-**Host access (both Smartschool patterns):** Find the user's Smartschool tabs and execute those reads on the selected school's HTTPS origin. Schools have different subdomains under smartschool.be or smartschool.nl, so access is limited to these two services. The extension does not inspect unrelated websites or gather general browsing history.
+**Host access (both Smartschool patterns):** Find the user's Smartschool tabs and execute those reads and confirmed submissions on the selected school's HTTPS origin. Schools have different subdomains under smartschool.be or smartschool.nl, so access is limited to these two services. The extension does not inspect unrelated websites or gather general browsing history.
 
 **Remote code:** No. All executable code is bundled in the ZIP. Requests to Smartschool return JSON data, not code. There are no CDN scripts, remote libraries, eval or remote executable imports in the extension. Browser tooling remains outside the ZIP.
 
-**Data usage:** Disclose personally identifiable information (names and teacher/pupil identifiers) and website content (rosters, class/course/report/evaluation information and imported pupil scores and locally entered exam results/comments). The extension discovers school tab URLs for its functionality; explain this limited URL handling if the dashboard asks about browsing information. It does not collect general browsing history, passwords, authentication tokens, financial/health data, private messages, location or interaction analytics. It reuses the existing school session for authenticated reads; it does not extract cookies. Do not select a blanket “does not handle user data” answer: local processing must also be disclosed. Match the live dashboard definitions when selecting categories.
+**Data usage:** Disclose personally identifiable information (names and teacher/pupil identifiers) and website content (rosters, class/course/report/evaluation information and imported pupil scores and locally entered exam results/comments). The extension discovers school tab URLs for its functionality; explain this limited URL handling if the dashboard asks about browsing information. It does not collect general browsing history, passwords, authentication tokens, financial/health data, private messages, location or interaction analytics. It reuses the existing school session for authenticated reads and teacher-confirmed evaluation and grade submissions. It does not extract cookies. Do not select a blanket “does not handle user data” answer: local processing must also be disclosed. Match the live dashboard definitions when selecting categories.
 
 **Limited-use certifications:** Data is not sold or transferred to third parties outside the stated functionality; not used for unrelated purposes or creditworthiness/lending decisions. There is no developer collection endpoint. Exports and clipboard transfers are explicitly initiated by the teacher. Speech is restricted to local Dutch voices. The publisher must review and make the dashboard certifications.
 
@@ -69,7 +69,7 @@ Artwork is original canvas drawing from `icon.js`. Screenshots show the actual b
 4. Open “Vakcommentaar”, create a named template, choose “Alle velden invoegen”, then “Tekst opslaan”. Preview another pupil. Only complete score placeholders may be copied or spoken. The reader starts paused, supports manual previous/next navigation, and requires a local Dutch voice. No text is sent to an online voice.
 5. “Exporteren” offers definition-only JSON, full backup JSON, class overview XLSX, feedback XLSX and detailed CSV. Exports are generated on the device. Definition-only exports have no pupil scores.
 6. Open “Privacy en gegevens verwijderen” in the roster sidebar to inspect the bundled privacy policy.
-7. Live integration requires a teacher account with Skore access on a Smartschool school subdomain. The extension reuses that tab's existing login, reads the roster, evaluation headings and available pupil scores, and does not submit grades. The demo does not validate live school integration. If full authenticated access is required by review, the publisher must arrange an authorized test environment with synthetic data; a real pupil account or personal school credentials must not be shared.
+7. Live integration requires a teacher account with Skore access on a Smartschool school subdomain. The extension reuses that tab's existing login, reads the roster, evaluation headings and available pupil scores, and offers confirmed submission of new evaluations and completed marks from Klasoverzicht. The demo does not validate live school integration. If full authenticated access is required by review, the publisher must arrange an authorized test environment with synthetic data; a real pupil account or personal school credentials must not be shared.
 
 ## Publisher actions still required
 

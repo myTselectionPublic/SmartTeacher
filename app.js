@@ -1,6 +1,7 @@
 import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, examFromEvaluations, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
+import { evaluationPlan, sendEvaluations } from './core.js';
 import { classWorkbook, commentWorkbook } from './excel.js';
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
@@ -64,6 +65,8 @@ function refreshDisabled() {
   $('load-evaluations').hidden = demo;
   $('load-evaluations').disabled = busy || !contextKey;
   $('comments').disabled = busy || !exam();
+  $('push').hidden = demo || !exam();
+  $('push').disabled = busy || !contextKey || !students.length;
   for (const id of ['edit-exam', 'delete-exam', 'export', 'exam-select']) $(id).disabled = busy || !exam();
   $('open-import').disabled = $('import').disabled = busy || !contextKey;
 }
@@ -80,10 +83,11 @@ function setConnected(connected) {
   button.title = connected ? 'Verbinding met Smartschool vernieuwen' : 'Verbinden met Smartschool';
   $('connection').textContent = connected ? `${new URL(origin).hostname} · verbonden` : 'Niet verbonden';
 }
-async function rpc(method, args = []) {
+async function rpc(method, args = [], expectedOrigin) {
   try {
     if (!globalThis.chrome?.runtime?.sendMessage) throw new Error('Installeer de extensie in Chrome om met Smartschool te verbinden.');
-    const result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args, teacher });
+    const result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args,
+      teacher: method === 'getSessionUser' ? null : teacher, expectedOrigin });
     if (!result?.ok) throw new Error(result?.error || 'Geen verbinding met Smartschool.');
     origin = result.origin;
     return result.result;
@@ -341,6 +345,62 @@ $('open-import').onclick = () => {
   $('import-context').textContent = `${chosen.direction} · ${chosen.course} · ${selectedReport().name}`;
   $('import-dialog').showModal();
 };
+$('push').onclick = () => run(async () => {
+  if (demo || !exam() || !contextKey || !students.length) return;
+  const report = selectedReport(), period = report.kind === 'period' ? report.rpcId : report.periodId;
+  if (!period) throw new Error('Kies de bijbehorende periode bij Rapport. Dit rapport heeft geen unieke periode.');
+  const school = origin, course = chosen;
+  if (!contextKey.startsWith(`examenteller-v1|${school}|${teacher}|`)) throw new Error('Controleer de school en verbind opnieuw.');
+  const context = { teacher, period, course, classes: courseClasses };
+  const request = (method, args) => rpc(method, args, school);
+  const dialog = $('push-dialog'), cancel = $('push-cancel'), confirm = $('push-confirm');
+  const today = new Date().toLocaleDateString('sv-SE');
+  const pupils = students;
+  if (String(await request('getSessionUser', [])) !== String(teacher)) throw new Error('Controleer de aangemelde leerkracht en verbind opnieuw.');
+  const data = await request('getEvaluations', [period, teacher, [course.courseID], course.groupID, 0, [course.modelID, course.groupID]]);
+  if (!Array.isArray(data?.head) || Number(data.periodStatus ?? 0) !== 0) throw new Error('Controleer of de periode open is in Smartschool.');
+  const items = evaluationPlan(exam(), pupils, today, data.head);
+  const ready = items.filter(item => !item.skip);
+  const marks = ready.reduce((sum, item) => sum + item.marks.length, 0);
+  $('push-context').textContent = [new URL(school).hostname, course.direction, course.course, report.name,
+    'Periode ' + period, exam().name, 'Scores voor ' + [...new Set(pupils.map(p => p.className))].join(', ')].join(' · ');
+  $('push-list').replaceChildren(...items.map(item => {
+    const li = document.createElement('li');
+    const label = item.name + (item.abbreviation ? ' (' + item.abbreviation + ')' : '');
+    li.textContent = [label, item.date.split('-').reverse().join('/'), fmt(item.max) + ' punten',
+      item.skip || item.marks.length + ' van ' + pupils.length + ' scores'].join(' · ');
+    return li;
+  }));
+  const status = $('push-status');
+  status.textContent = ready.length ? `${ready.length} nieuwe evaluatie(s) en ${marks} score(s). Zonder ingestelde datum wordt vandaag gebruikt.` : 'Geen nieuwe evaluaties om aan te maken.';
+  confirm.hidden = !ready.length;
+  cancel.textContent = 'Annuleren';
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+  confirm.onclick = () => run(async () => {
+    if (!dialog.open || confirm.hidden || !ready.length) return;
+    confirm.hidden = cancel.disabled = true;
+    const progress = { created: 0, saved: 0 };
+    const summary = () => `Smartschool bevestigde ${progress.created} van ${ready.length} evaluatie(s) en ${progress.saved} van ${marks} score(s).`;
+    try {
+      status.textContent = 'Bezig met versturen… Laat SmartTeacher en Smartschool open.';
+      await navigator.locks.request('smartteacher-push-' + school, async () => {
+        await sendEvaluations(ready, context, request, progress, name => {
+          status.textContent = `Bezig met “${name}”. ${summary()} Laat beide tabbladen open.`;
+        });
+      });
+      status.textContent = summary() + ' Vernieuw het puntenboek om de resultaten te bekijken.';
+      setConnected(true);
+    } catch (error) {
+      status.textContent = 'Gestopt. ' + error.message + ' ' + summary() + ' Controleer het puntenboek voordat je verdergaat. Eerdere wijzigingen blijven bewaard.';
+    } finally {
+      cancel.disabled = false;
+      cancel.textContent = 'Sluiten';
+      cancel.focus();
+    }
+  });
+  dialog.showModal();
+});
 $('close-import').onclick = () => $('import-dialog').close();
 $('import-file').onclick = () => $('import').click();
 $('load-evaluations').onclick = () => run(async () => {

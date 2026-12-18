@@ -69,6 +69,10 @@ body:not(:has(dialog[open],input:focus,textarea:focus,select:focus,[contentedita
 body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.footer-hint){display:none}
 .class-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .class-title-row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+#push-dialog{max-width:660px;overflow-wrap:anywhere}
+#push-warning{background:#fff3e5;border-left:4px solid #ff520e;padding:12px;line-height:1.5}
+#push-list{max-height:30dvh;overflow:auto;padding-left:22px;line-height:1.7}
+#push-dialog .dialog-actions{flex-wrap:wrap}
 .class-heading label{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--accent)}
 .class-heading input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 #class-context{margin-top:5px;color:#51606f;font-size:13px}

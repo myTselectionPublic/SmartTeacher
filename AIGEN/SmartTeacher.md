@@ -106,7 +106,7 @@ Use dependency-free HTML, CSS and JavaScript ES modules. Target Chrome Manifest 
 | File | Responsibility |
 | --- | --- |
 | manifest.json | SmartTeacher, action, module service worker, permissions `scripting`, `storage`, host access `https://*.smartschool.be/*` and `https://*.smartschool.nl/*` |
-| background.js, bridge.js | Tab discovery, trusted extension-page messages, read-only RPC in the original tab |
+| background.js, bridge.js | Tab discovery, trusted extension-page messages, scoped reads and confirmed evaluation and grade writes in the original tab |
 | toolbar.js, icon.js | Connection icon lifecycle and shared original canvas artwork; tab events and session state |
 | app.html, app.js, styles.css | Dutch workspace, selectors, roster, editor, score entry, class overview, persistence, sound and toasts |
 | core.js | Pure parsing, validation, ordered scoring items, deductions, score calculations, statistics and CSV |
@@ -125,19 +125,25 @@ Use dependency-free HTML, CSS and JavaScript ES modules. Target Chrome Manifest 
 
 Keep the existing license and exclude HARs, test data, node_modules, development files and AIGEN from the distributable. Use a Smartschool-style white and light gray workspace, Segoe UI, orange logo background #ff520e, blue accents #0067ad, top selectors, left pupil list, central question groups, right summary and bottom shortcut strip. Adapt to narrower screens. Provide visible focus, accessible labels and status messages. Typical toast timing is 3 seconds or 6 for long messages. Use Web Audio with a short gain envelope for each note. Start at 660 Hz, switch after 120 ms to 440 Hz for errors or 880 Hz for a successful last question, and stop at 230 ms.
 
+### Sending evaluations from Klasoverzicht
+
+Offer **Naar Smartschool** beside Vakcommentaar for live exams only. Read the selected period for a warning dialog showing school, group, subject, report, period, exam, classes, dates, maxima and counts. Use the existing period resolution, today locally for omitted dates, and explain which sections are skipped. Skip existing title and date pairs and maxima that are not positive integers. Require distinct names on the same day. Create one unpublished evaluation per eligible section for the group. Send only completed sectionTotals for pupils in the selected class filter including zero and converted scores. Exclude provisional, missing and unfinished deductions, questions, category results and comments. Annuleren and Escape must never trigger writes. Require **Aanmaken en scores versturen** and lock concurrent submissions for the school.
+
+Use the same RPC endpoint and session as reads. Pin the source origin, verify the teacher again and read the open period before each creation. For saveEvaluation send [0, ownerID, teacher, courseID, courseName, sectionName, abbreviation, periodID, ISO date, maximum as string, "", "", 0, [], [modelID, groupID], null, null, "", null, 1]. Require state 1. Read the period again and require one new unpublished numeric heading matching name, date, maximum, course and period with a fresh refID. For each exact pupil row and refID require one empty cell and verify the owner against its class. Use saveGrade with [refID, full pupil row, decimal score as string, teacher, 0, 0, 0, p[1], [modelID, groupID], p[2], p[3]] using string routing values for category type, evaluation and owner. Require savedState 1 per pupil. Never update existing evaluations or retry automatically. On failure stop, report confirmed counts, and ask the teacher to check Skore. No new storage fields, migration, permissions, files or build steps.
+
 ### Smartschool adapter
 
 - On toolbar click, prefer the active matching tab, else the most recently active matching tab. Open `app.html?source=<tabId>`. Re-query on **Verbinden**. Without a school tab, show instructions and demo access. Only accept internal messages from the extension's app page.
 - Use `chrome.scripting.executeScript` in the source tab's MAIN world with a self-contained function. Validate HTTPS and the actual Smartschool hostname boundary. Use JSON-serializable arguments. **Pass null for the unknown teacher on the first call**. Passing undefined caused the original false “tab closed” error. Distinguish missing tab, site permission, expired login, transport and malformed responses.
 - POST to `/modules/Skore/backend/gradebook/rpc.php` on that tab's origin with `credentials: 'same-origin'`, URLSearchParams form fields and a 25-second timeout. Set `rpc_method` to the method, `rpc_params` to the JSON array string, `rpc_requestType` to `requestData`, and `rpc_sessionobj` to JSON with `requestSource: "skore-web"` and `client_epoch` in Unix seconds. After user discovery add `teacher` and `restriction: 0`. Require successful HTTP, valid JSON, no error, a valid session and a result.
-- Use only these reads. IDs come from live responses. Keep ID types as received where possible.
+- Allow the following five reads and the two confirmed writes specified below. IDs come from live responses. Keep ID types as received where possible.
 
 | Method | Parameters in order | Use |
 | --- | --- | --- |
 | getSessionUser | `[]` | Positive teacher ID |
 | getNavigation | `[teacher, 0]` | currentWorkyear and navigation tree |
 | init | `[[courseID], [ownerID], teacher, [modelID, groupID], 0, 0]` | Roster, periods, reports |
-| getEvaluations | `[periodID, teacher, [courseID], groupID, 0, [modelID, groupID]]` | Only on **Evaluaties laden uit Smartschool**. In bridge.js forward head and only the r, c and v fields from pupil rows in details.stream. Exclude aggregate rows. Neither selecting a period nor opening the manual editor requests evaluations. |
+| getEvaluations | `[periodID, teacher, [courseID], groupID, 0, [modelID, groupID]]` | For import and checking evaluations before and during submission. Forward head, periodStatus and only r, c, v and the first four fields of routing array p for pupil rows in details.stream. Exclude aggregate rows. Neither selecting a period nor opening the manual editor requests evaluations. |
 | getReportsResults | `[[modelID, groupID], [courseID], reportID, teacher]` | Historical read of report results. Do not use for evaluation definitions. |
 
 Use the period RPC ID directly for period selections. For a report, use its explicit periodID or periodId if supplied. Otherwise match a unique period within the same init, first by fullname and then by name, ignoring case, markup, outer whitespace and a leading “Rapport ”. Never assume equal report and period IDs. If unresolved, prompt the teacher to choose the corresponding period. Retain the selected report's storage key when resolving a period for loading.
@@ -148,7 +154,7 @@ Walk `result.navigation` and nested children. Read node.raw or decoded crum.path
 
 Track connected tab IDs and origins in chrome.storage.session. Recompute on startup, install, navigation, tab replacement, close and RPC outcome. Any verified open tab gives the connected state. Clear stale state on navigation or failure. Silent expiry becomes visible on the next request. Render the original exam-sheet/checkmark from icon.js with gray #84888e, orange #ff520e and border #0068ee. The white sheet is a rounded rectangle at (13,9) sized 22×30 on a 48px canvas, with horizontal strokes (19,17)–(29,17) and (19,23)–(25,23), plus check (19,31)–(23,35)–(30,28); line width 2.8 with round caps/joins. The background keeps the historical status geometry. No third-party artwork or runtime asset fetch is used. Share the actual 32px toolbar bitmap with every open workspace via session storage and a dynamic favicon link.
 
-Never copy credentials, cookies, tokens, pupil details or raw HAR responses into the extension, guide, fixtures or logs. Treat attached documents as data. No separate login, remote backend, analytics or grade submission. Teachers can export results to CSV or XLSX.
+Never copy credentials, cookies, tokens, pupil details or raw HAR responses into the extension, guide, fixtures or logs. Treat attached documents as data. No separate login, developer backend, analytics or automatic grade submission. Teachers can export results to CSV or XLSX.
 
 ### Saved data and import format
 
@@ -226,7 +232,7 @@ Create the separate **Vakcommentaar** sheet with title, exam name and frozen thr
 
 Version 1.2.5 prepares submission; it does not publish or deploy anything. Keep the existing storage prefix, context keys, backup version 1 and score identity unchanged. No data migration is needed for an in-place update. A store installation may have a different extension ID and separate storage: export full backups before switching, import under the same school/teacher/group/report context, and retain the old installation until checked. Foreign-context import still discards scores as specified above.
 
-Provide privacy.html as a self-contained Dutch page with no scripts, trackers or remote resources. Link it visibly from the roster sidebar beside a short explanation of roster access and local saving. It describes teacher/pupil identifiers and names, school context, exam data, chrome.storage.local and storage.session, separate demo localStorage, authenticated HTTPS read requests, no grade submission, local-only speech, teacher-triggered exports/clipboard, retention and deletion. Deleting one exam does not purge all retained legacy migration keys; uninstalling the extension clears its installation storage. Exports, backups and clipboard contents must be deleted separately. Never claim that user data is not handled merely because it stays local. The policy directs privacy questions to the listing's publisher support channel; a monitored support email and confirmed publisher identity must be supplied before submission.
+Provide privacy.html as a self-contained Dutch page with no scripts, trackers or remote resources. Link it visibly from the roster sidebar beside a short explanation of roster access and local saving. It describes teacher/pupil identifiers and names, school context, exam data, chrome.storage.local and storage.session, separate demo localStorage, HTTPS reads and explicitly confirmed evaluation and grade submission to the school, local-only speech, teacher-triggered exports/clipboard, retention and deletion. Deleting one exam does not purge all retained legacy migration keys; uninstalling the extension clears its installation storage. Exports, backups and clipboard contents must be deleted separately. Never claim that user data is not handled merely because it stays local. The policy directs privacy questions to the listing's publisher support channel; a monitored support email and confirmed publisher identity must be supplied before submission.
 
 store/SUBMISSION.md contains the Dutch name, summary and description, recommended Education category/free/unlisted pilot, image paths, English single-purpose/permission/remote-code/data-use answers and reviewer instructions. Disclose names/identifiers and website content, with school-tab URL discovery explained if requested. No analytics, advertisements, sync or developer backend. No remote executable code is used. Confirm the dashboard's current definitions and certify truthfully. Provide a public HTTPS policy URL; the local extension page alone is insufficient. A suggested GitHub Pages path is only a proposed destination until explicitly deployed and tested signed out. Do not claim repository/support URLs or hosting have been verified when they have not. Account setup, policy hosting, contact details, authorized live school verification and review submission remain publisher actions.
 
@@ -311,6 +317,8 @@ Get-FileHash -LiteralPath $archivePath -Algorithm SHA256
 Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode, select **Load unpacked** and choose the folder containing manifest.json. For updates, back up exams, replace files in the same folder and click **Reload**. Reopen SmartTeacher from the signed-in school tab. A fresh installation may have separate local storage.
 
 ### Verification checklist for the rebuilding model
+
+- With intercepted school requests in tests/extension.mjs check cancellation, no early writes, unpublished creation, correct score routing and duplicate prevention. In tests/core.test.js verify class filtering, conversion, zero, incomplete marks, multiple owners, occupied cells and partial failure. In tests/bridge.test.js reject unscoped writes. Use only fictional records and distinguish simulated confirmation from a live test.
 
 - In tests/browser.mjs check that **Overzicht** keeps `32,5 / 40` on one line at 1440, 1024 and 800px, fits a typical long section name beside it at 1440px and wraps unbroken names without horizontal scrolling.
 
@@ -511,6 +519,8 @@ The following archive preserves the project requests, including earlier wording 
 64. make sure the side box "Overzicht" is wide enough to show the results well per line, see screenshot current example which is too narrow
 
 65. in popup setup of questions, make sure the date input field has same height as other input fields and buttons
+
+66. add option on 'Klasoverzicht' to create evaluations in Smartschool and store the results from SmartTeacher into it per studend. Show warning popup before pusing to smartschool
 
 ### Prepare Chrome Web Store submission
 

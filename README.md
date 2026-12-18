@@ -1,5 +1,5 @@
 # SmartTeacher
-Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Smartschool-klassen. Tel punten met Belgische AZERTY-sneltoetsen, bekijk klasstatistieken, maak vakcommentaar en exporteer JSON, CSV of Excel. SmartTeacher verstuurt geen punten naar Smartschool en is geen officieel Smartschool-product.
+Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Smartschool-klassen. Tel punten met Belgische AZERTY-sneltoetsen, bekijk klasstatistieken, maak vakcommentaar en exporteer JSON, CSV of Excel. SmartTeacher is geen officieel Smartschool-product.
 
 ## Installeren en gebruiken
 
@@ -7,7 +7,9 @@ Gebruik Chrome 120 of hoger. Voor lokale installatie: pak `SmartTeacher.zip` uit
 
 Open je aangemelde Smartschool-tab, klik op SmartTeacher en kies richting/groep, klas, vak en rapport. Begin met **+ Nieuwe evaluaties** of **Importeren**. Zonder schoolaccount kun je **Probeer met voorbeeldgegevens** kiezen. Gebruik h/j/k/l/m/ù/n voor 0,5/1/1,5/2/2,5/3/0 punten, of een getal gevolgd door Enter. X gaat naar de volgende leerling.
 
-Examens en scores blijven in dit browserprofiel. Maak regelmatig een volledige JSON-back-up via **Exporteren**. **Examenopbouw** bevat geen resultaten; CSV en Excel zijn rapporten. Voorlezen vereist een lokale Nederlandse systeemstem en kiest geen online terugvalstem. Zie [privacy en gegevens verwijderen](privacy.html).
+Via **Klasoverzicht → Naar Smartschool** controleer je de school, de groep, de periode en de onderdelen. Pas na **Aanmaken en scores versturen** maakt SmartTeacher per onderdeel een niet-gepubliceerde evaluatie aan voor de hele groep. Kies **Alle** voor alle klassen of één klas voor alleen haar scores. Alleen volledig nagekeken onderdeelscores gaan mee, inclusief nul. Zonder datum geldt vandaag. Een bestaande naam op dezelfde datum en onderdelen zonder positief geheel maximum worden overgeslagen. Controleer na een onderbreking in Skore welke scores nog ontbreken. SmartTeacher vult bestaande evaluaties niet aan.
+
+SmartTeacher bewaart examens en scores lokaal in dit browserprofiel. Maak regelmatig een volledige JSON-back-up via **Exporteren**. **Examenopbouw** bevat geen resultaten; CSV en Excel zijn rapporten. Voorlezen vereist een lokale Nederlandse systeemstem en kiest geen online terugvalstem. Zie [privacy en gegevens verwijderen](privacy.html).
 
 Kies in **Vragen instellen** per onderdeel de **Telwijze**. Bij **Score per vraag tellen** vul je per vraag een maximum en eventueel een subcategorie in. Bij **Fouten tellen** stel je alleen het onderdeelmaximum in. Met **h, j, k, l, m, ù** trek je telkens **0,5, 1, 1,5, 2, 2,5 of 3** punten af, tot minimaal nul. Je kunt ook een positief getal typen, bijvoorbeeld **1,25** of **4.5**, met maximaal vier decimalen. Druk op **Enter** om de aftrek toe te voegen en meteen de volgende fout in te voeren. Met **Ctrl+Z** maak je de laatste stap ongedaan. Druk op **Tab** of **spatie** om af te ronden en naar het volgende onderdeel te gaan. Doe dit ook zonder fouten om het maximum toe te kennen.
 

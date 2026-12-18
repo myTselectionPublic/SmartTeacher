@@ -1,4 +1,4 @@
-import { commentFields, previewComment, recordMistakes, removeMistake, scoringItems, examFromEvaluations } from '../core.js';
+import { commentFields, previewComment, recordMistakes, removeMistake, scoringItems, examFromEvaluations, evaluationPlan, sendEvaluations } from '../core.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from '../core.js';
@@ -9,6 +9,45 @@ function sampleExam() {
   exam.sections.push({ id: 's1', name: 'Taal', questions: [{ id: 'q1', max: 3, category: 'Taal' }] });
   return exam;
 }
+
+test('submission uses final converted marks in the selected classes, including zero and completed mistakes', () => {
+  const exam = sampleExam();
+  exam.sections[0].maxScore = 5;
+  exam.sections.push({ id: 'm', name: 'Dictee', mode: 'mistakes', maxScore: 10, questions: [], date: '2026-03-01' });
+  exam.scores = { a: { q1: 0, m: { done: false, deducted: 1 } }, b: { q1: 1, m: { done: true, deducted: 0 } }, c: { q1: 3 } };
+  const plan = evaluationPlan(exam, [{ id: 'a' }, { id: 'b' }, { id: 'd' }], '2026-01-01', []);
+  assert.deepEqual(plan[0].marks, [{ row: 'a', value: 0 }, { row: 'b', value: 2 }]);
+  assert.deepEqual(plan[1].marks, [{ row: 'b', value: 10 }]);
+  assert.equal(plan[0].date, '2026-01-01');
+  assert.equal(plan[1].date, '2026-03-01');
+});
+
+test('group submission matches fresh cells by class and pupil and stops on conflicts or partial failure', async () => {
+  const context = { teacher: 42, period: '7', course: { courseID: '4', ownerID: '8', modelID: '1', groupID: '2' },
+    classes: [{ classID: '1', ownerID: '8' }, { classID: '2', ownerID: '9' }] };
+  const item = { name: 'Test', date: '2026-01-01', max: 10, marks: [{ row: 'pupil_1_1', value: 0 }, { row: 'pupil_2_2', value: 4.5 }] };
+  const header = { title: item.name, date: item.date, max: 10, courseID: 4, periodID: 7, public: 0, refID: 20, evaltype: 1 };
+  const stream = [{ r: 'pupil_2_2', c: 20, v: '', p: [1, 0, 22, 9] }, { r: 'pupil_1_1', c: 20, v: '', p: [1, 0, 21, 8] }];
+  const progress = { created: 0, saved: 0 }, grades = [];
+  let created = false;
+  const rpc = async (method, args) => {
+    if (method === 'getSessionUser') return 42;
+    if (method === 'getEvaluations') return { head: created ? [header] : [], details: { stream: created ? stream : [] } };
+    if (method === 'saveEvaluation') { created = true; return { state: 1 }; }
+    assert.equal(method, 'saveGrade');
+    grades.push([args[1], args[2], args[9], args[10]]);
+    return { savedState: grades.length === 1 ? 1 : 0 };
+  };
+  const submit = () => sendEvaluations([item], context, rpc, progress);
+  await assert.rejects(submit(), /bevestigde/);
+  assert.deepEqual(progress, { created: 1, saved: 1 });
+  assert.deepEqual(grades, [['pupil_1_1', '0', '21', '8'], ['pupil_2_2', '4.5', '22', '9']]);
+  await assert.rejects(submit(), /bestaat/);
+  created = false;
+  stream[0].v = '<div raw="0">0</div>';
+  await assert.rejects(submit(), /leeg scoreveld/);
+  assert.equal(grades.length, 2);
+});
 
 test('new exams are blank and uncategorized questions count without creating categories', () => {
   const exam = newExam();
