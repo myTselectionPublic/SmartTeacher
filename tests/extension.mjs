@@ -52,17 +52,25 @@ try {
   await school.setRequestInterception(true);
   let expired = false;
   const writes = [];
+  let feedback = '', reportOpen = true;
   school.on('request', request => {
     if (request.isNavigationRequest()) return request.respond({ contentType: 'text/html', body: '<title>Test</title>' });
     const method = new URLSearchParams(request.postData()).get('rpc_method');
     const args = JSON.parse(new URLSearchParams(request.postData()).get('rpc_params'));
     if (method === 'saveEvaluation' || method === 'saveGrade') writes.push({ method, args });
+    if (method === 'saveType') {
+      writes.push({ method, args });
+      feedback = args[3];
+    }
     const results = {
       saveEvaluation: { state: 1 }, saveGrade: { savedState: 1 },
       getSessionUser: 42,
       getNavigation: { currentWorkyear: 'test', navigation: [{ raw: '5LA', crum: { path: 'Vijfde jaar»Latijn»5LA' },
         data: [{ coursename: 'Latijn', data: { classID: '1', groupID: '2', modelID: '3', courseID: '4', ownerID: '5' } }] }] },
-      init: { left_0: { stream: [{ r: 'pupil_7_1', v: '<span>Testleerling</span>' }] }, periods: [{ id: '6', name: 'ST1' }] },
+      init: { left_0: { stream: [{ r: 'pupil_7_1', v: '<span>Testleerling</span>' }] }, periods: [{ id: '6', name: 'ST1' }],
+        reports: [{ id: '23', periodID: '6', name: 'Herfst', open: Number(reportOpen) }] },
+      getReportsResults: { length: 255, results: { stream: [{ r: 'pupil_7_1', c: '4_info', p: [1, 23], v: feedback }] } },
+      saveType: { savedState: 1 },
       getEvaluations: { head: [{ title: 'Dictee', short: 'D', max: 10, evaltype: 1, periodID: '6', refID: '8' }],
         details: { stream: [{ r: 'pupil_7_1', c: 8, v: '<span raw="6.5">6,5</span>' }] } }
     };
@@ -115,12 +123,20 @@ try {
   await workspace.$eval('[data-field="name"]', el => { el.value = 'Nieuw dictee'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await workspace.click('#exam-form button[type="submit"]');
   await workspace.click('#show-class');
+  assert.equal(await workspace.$eval('#push', el => el.textContent.trim()), 'Publiceer in Smartschool');
+  assert.ok(await workspace.$('#push svg'));
   await workspace.click('#push');
+  assert.deepEqual(await workspace.$$eval('#publish-dialog[open] strong', rows => rows.map(el => el.textContent)), ['Evaluaties', 'Vakcommentaar']);
+  await workspace.keyboard.press('Escape');
+  assert.deepEqual(writes, []);
+  await workspace.click('#push');
+  await workspace.click('#publish-evaluations');
   await workspace.waitForSelector('#push-dialog[open]', { timeout: 3000 });
   assert.match(await workspace.$eval('#push-list', el => el.textContent), /Nieuw dictee.*1 van 1 scores/);
   await workspace.click('#push-cancel');
   assert.deepEqual(writes, []);
   await workspace.click('#push');
+  await workspace.click('#publish-evaluations');
   await workspace.waitForSelector('#push-dialog[open]');
   assert.deepEqual(writes, []);
   await workspace.click('#push-confirm');
@@ -132,9 +148,49 @@ try {
   assert.deepEqual(writes[1].args, ['9', 'pupil_7_1', '6.5', 42, 0, 0, 0, '0', ['3', '2'], '17', '5']);
   await workspace.click('#push-cancel');
   await workspace.click('#push');
+  await workspace.click('#publish-evaluations');
   await workspace.waitForSelector('#push-dialog[open]');
   assert.equal(await workspace.$eval('#push-confirm', el => el.hidden), true);
   assert.match(await workspace.$eval('#push-list', el => el.textContent), /Bestaat al/);
+  await workspace.click('#push-cancel');
+  await workspace.click('#push');
+  await workspace.click('#publish-comments');
+  await workspace.type('#comment-name', 'Testtekst');
+  await workspace.type('#comment-body', 'Dag {{Voornaam}}, je hebt {{Totaalscore}} punten.');
+  await workspace.click('#comment-save');
+  assert.equal(await workspace.$('#comment-report'), null);
+  assert.equal(await workspace.$eval('#comment-default', el => el.closest('label').firstChild.textContent.trim()), 'Standaard voor dit rapport');
+  const review = async () => {
+    await workspace.click('#comment-push');
+    await workspace.waitForSelector('#feedback-dialog[open] input', { timeout: 5000 });
+  };
+  await workspace.click('#comment-close');
+  await workspace.click('#push');
+  await workspace.click('#publish-comments');
+  await workspace.waitForSelector('#feedback-dialog[open] input', { timeout: 5000 });
+  assert.match(await workspace.$eval('#feedback-context', el => el.textContent), /Herfst/);
+  assert.match(await workspace.$eval('#feedback-list', el => el.textContent), /Dag Testleerling, je hebt 6,5 punten/);
+  await workspace.click('#feedback-close');
+  assert.equal(writes.length, 2);
+  await workspace.click('#comments');
+  await review();
+  feedback = 'Gewijzigd tijdens controle';
+  await workspace.click('#feedback-confirm');
+  await workspace.waitForFunction(() => document.querySelector('#feedback-status').textContent.includes('gewijzigd'), { timeout: 5000 });
+  assert.equal(writes.length, 2);
+  await workspace.click('#feedback-close');
+  await review();
+  assert.equal(await workspace.$eval('#feedback-confirm', el => el.disabled), true);
+  await workspace.click('#feedback-list input');
+  await workspace.click('#feedback-confirm');
+  await workspace.waitForFunction(() => document.querySelector('#feedback-status').textContent.startsWith('Vakcommentaar opgeslagen'), { timeout: 5000 });
+  assert.deepEqual(writes.slice(2), [{ method: 'saveType', args: ['info', '4_info', 'pupil_7_1',
+    'Dag Testleerling, je hebt 6,5 punten.', ['1', '23'], ['3', '2']] }]);
+  await workspace.click('#feedback-close');
+  reportOpen = false;
+  await workspace.click('#comment-push');
+  await workspace.waitForFunction(() => document.querySelector('#feedback-status').textContent.includes('gesloten'), { timeout: 5000 });
+  assert.equal(writes.length, 3);
   await workspace.close();
   const rpc = method => page.evaluate(async method => {
     const [tab] = await chrome.tabs.query({ url: 'https://ruusbroec.smartschool.be/*' });

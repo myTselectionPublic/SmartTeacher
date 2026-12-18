@@ -284,8 +284,34 @@ const classResize = new ResizeObserver(() => {
 });
 classResize.observe(classTable);
 classResize.observe(classContainer);
-initComments({ exam, pupils: () => students.map(s => ({ ...s, label: studentLabel(s) })), persist });
+const publishGroupComments = initComments({ exam, persist,
+  pupils: (wholeGroup = false) => (wholeGroup ? roster : students).map(s => ({
+    ...s, label: wholeGroup ? `${s.className} · ${s.name}` : studentLabel(s)
+  })),
+  destination: () => {
+    if (demo || !contextKey) return;
+    const school = origin, account = teacher, selected = selectedReport();
+    const matching = reports.filter(r => r.kind === 'report' && r.periodId === selected.rpcId);
+    const report = selected.kind === 'report' ? selected : matching.length === 1 ? matching[0] : undefined;
+    return { school, account, course: chosen, classes: courseClasses, report,
+      request(method, args) {
+        if (demo || teacher !== account || !contextKey?.startsWith(`examenteller-v1|${school}|${account}|`))
+          throw new Error('Controleer de school en verbind opnieuw.');
+        return rpc(method, args, school);
+      } };
+  }
+});
 $('show-categories').onchange = renderClassOverview;
+let chartView = false;
+function switchClassView(chart) {
+  chartView = chart;
+  $('view-chart').setAttribute('aria-pressed', String(chart));
+  $('view-table').setAttribute('aria-pressed', String(!chart));
+  renderClassOverview();
+}
+$('view-table').onclick = () => switchClassView(false);
+$('view-chart').onclick = () => switchClassView(true);
+$('chart-metric').onchange = renderClassOverview;
 function classOverviewData() {
   const e = exam();
   const detailed = $('show-categories').checked;
@@ -311,12 +337,51 @@ function classOverviewData() {
   const context = `${classLabel()} · ${e.name} · ${students.length} leerlingen`;
   return { detailed, groups, columns, rows, classes, stats, context, grouped: $('class').value === 'all' };
 }
+function cell(t) {
+  return !t.answered && !t.pending ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
+}
+function renderClassChart({ groups, columns, rows, classes, stats, grouped }) {
+  const metric = $('chart-metric');
+  const choices = [{ key: 'total', label: 'Totaal', index: columns.length - 1 }];
+  let start = 0;
+  for (const { section, label, categories } of groups) {
+    choices.push({ key: JSON.stringify([section.id]), label, index: start + categories.length });
+    categories.forEach((name, i) => choices.push({
+      key: JSON.stringify([section.id, name]), label: label + ' › ' + name, index: start + i
+    }));
+    start += categories.length + 1;
+  }
+  const selected = choices.find(c => c.key === metric.value) ?? choices[0];
+  metric.replaceChildren(...choices.map(c => new Option(c.label, c.key)));
+  metric.value = selected.key;
+  const i = selected.index, stat = stats[i], max = rows[0].scores[i].max;
+  const ratio = value => stat.count ? fmt(value) + ' / ' + fmt(max) : '—';
+  $('chart-stats').innerHTML = `
+    <span>Gemiddelde<strong>${ratio(stat.average)}</strong></span>
+    <span>Mediaan<strong>${ratio(stat.median)}</strong></span>
+    <span>Volledig nagekeken<strong>${stat.count} / ${rows.length}</strong></span>`;
+  const bar = row => {
+    const t = row.scores[i], score = cell(t);
+    const width = max > 0 ? Math.max(0, Math.min(100, 100 * t.scored / max)) : 0;
+    return `<div class="chart-row${belowHalf(t) ? ' below-half' : ''}">
+      <span>${escape(row.student.name)}</span>
+      <div class="chart-track" aria-hidden="true"><div style="width:${width}%"></div></div>
+      <strong>${score === '—' ? score : score + ' / ' + fmt(max)}</strong></div>`;
+  };
+  $('chart-bars').innerHTML = `<div class="chart-row chart-axis" aria-hidden="true">
+    <span>Leerling</span><div><span>0%</span><span>50%</span><span>100%</span></div><span>Score</span></div>` +
+    [...classes.values()].map(group => (grouped ? `<h3>${escape(group[0].student.className)}</h3>` : '') +
+      group.map(bar).join('')).join('');
+}
 function renderClassOverview() {
-  const { detailed, groups, columns, rows, classes, stats, context, grouped } = classOverviewData();
-  const cell = t => !t.answered && !t.pending ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
+  const data = classOverviewData();
+  const { detailed, groups, columns, rows, classes, stats, context, grouped } = data;
+  $('class-context').textContent = context;
+  classContainer.hidden = chartView;
+  $('class-chart').hidden = !chartView;
+  if (chartView) return renderClassChart(data);
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
     `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
-  $('class-context').textContent = context;
   $('class-results').innerHTML = `
     <colgroup></colgroup>${groups.map(({ categories }) => `<colgroup span="${categories.length + 1}"></colgroup>`).join('')}<colgroup></colgroup>
     <thead><tr><th rowspan="${detailed ? 2 : 1}" scope="col">Leerling</th>
@@ -345,7 +410,14 @@ $('open-import').onclick = () => {
   $('import-context').textContent = `${chosen.direction} · ${chosen.course} · ${selectedReport().name}`;
   $('import-dialog').showModal();
 };
-$('push').onclick = () => run(async () => {
+$('push').onclick = () => $('publish-dialog').showModal();
+$('close-publish').onclick = () => $('publish-dialog').close();
+$('publish-comments').onclick = () => {
+  $('publish-dialog').close();
+  publishGroupComments();
+};
+$('publish-evaluations').onclick = () => run(async () => {
+  $('publish-dialog').close();
   if (demo || !exam() || !contextKey || !students.length) return;
   const report = selectedReport(), period = report.kind === 'period' ? report.rpcId : report.periodId;
   if (!period) throw new Error('Kies de bijbehorende periode bij Rapport. Dit rapport heeft geen unieke periode.');
@@ -468,8 +540,9 @@ function render() {
   $('empty').hidden = !$('no-exams').hidden || (!!e && !!student) || overview;
   $('scoring').hidden = viewingClass || !e || !student;
   $('class-overview').hidden = !overview;
-  $('comments').hidden = $('show-categories').closest('label').hidden = !e;
-  classContainer.hidden = $('class-legend').hidden = !e;
+  $('comments').hidden = $('class-controls').hidden = $('class-legend').hidden = !e;
+  classContainer.hidden = !e || chartView;
+  $('class-chart').hidden = !e || !chartView;
   if (overview && !e) $('class-context').textContent = `${classLabel()} · ${selectedReport().name} · Kies Importeren om evaluaties en scores te laden.`;
   $('show-class').setAttribute('aria-current', viewingClass ? 'page' : 'false');
   if (!e || !student) return;

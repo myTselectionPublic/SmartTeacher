@@ -465,6 +465,28 @@ try {
   assert.deepEqual(await scaled.$$eval('#class-results td.below-half', cells => cells.map(c => c.textContent)), ['0,5*', '1*', '1*']);
   assert.equal(await scaled.$eval('#class-results tbody td:last-child', el => getComputedStyle(el).color), 'rgb(188, 37, 55)');
   assert.deepEqual(partial[5], Array(8).fill('—'));
+  await scaled.click('#view-chart');
+  assert.ok(await scaled.$('#class-chart:not([hidden])'));
+  assert.ok(await scaled.$('.class-scroll[hidden]'));
+  assert.equal(await scaled.$eval('#chart-bars .below-half strong', el => el.textContent), '1* / 42');
+  assert.equal(await scaled.$eval('#chart-stats strong', el => el.textContent), '—');
+  for (const width of [1440, 760, 480]) {
+    await scaled.setViewport({ width, height: 700 });
+    assert.ok(await scaled.$eval('#class-chart', chart => {
+      const bar = chart.querySelector('.chart-track');
+      return chart.scrollWidth <= chart.clientWidth && bar.clientWidth > 0 &&
+        Math.abs(bar.firstElementChild.getBoundingClientRect().width - bar.clientWidth / 42) < 1;
+    }), `Chart fits and shows the right score proportion at ${width}px`);
+  }
+  await scaled.setViewport({ width: 1024, height: 650 });
+  await scaled.select('#chart-metric', await scaled.$eval('#chart-metric option:nth-child(3)', el => el.value));
+  assert.equal(await scaled.$eval('#chart-bars .below-half strong', el => el.textContent), '0,5* / 5');
+  await scaled.click('#show-categories');
+  assert.equal(await scaled.$eval('#chart-metric', el => el.value), 'total');
+  assert.equal(await scaled.$$eval('#chart-metric option', els => els.length), 4);
+  await scaled.click('#show-categories');
+  await scaled.click('#view-table');
+  assert.deepEqual(await results(), partial);
   await scaled.keyboard.press('m');
   await scaled.click('[data-student="demo-0"]');
   assert.ok(await scaled.$('#class-overview[hidden]'));
@@ -633,6 +655,10 @@ try {
     assert.ok(bytes.includes('AVERAGE(') && bytes.includes('MEDIAN('));
   }
   await checkExcel('detailed');
+  await scaled.click('#view-chart');
+  assert.deepEqual(await scaled.$$eval('#chart-stats strong', els => els.map(el => el.textContent)),
+    [graded[5].at(-1) + ' / 42', graded[6].at(-1) + ' / 42', graded[7].at(-1)]);
+  await scaled.click('#view-table');
   await scaled.click('#show-categories');
   await checkExcel('compact');
   assert.deepEqual(await scaled.$$eval('#class-results td.below-half', cells => cells.map(c => c.textContent)), ['1', '0', '0', '1', '0', '0*']);
@@ -677,7 +703,12 @@ try {
       else if (method === 'getNavigation') result = { currentWorkyear: 'test-year', navigation: [{ raw: 'Vijfde jaar', children: [{ raw: 'Latijn', children: ['A', 'B'].map((cls, i) => ({ raw: cls, crum: { path: `Vijfde jaar&#187;Latijn&#187;${cls}` }, data: [{ coursename: 'Latijn', data: { classID: String(i + 1), groupID: '2', modelID: '3', courseID: '4', ownerID: String(i + 10) } }] })).reverse() }] }] };
       else if (method === 'init') {
         if (params[3].join(',') !== '3,2' || params[0][0] !== '4') throw new Error('Wrong init arguments');
-        result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1' }] };
+        result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1', open: 1 }] };
+      } else if (method === 'getReportsResults') {
+        result = { length: 255, cells: [{ r: 'pupil_1_1', p: [1, 6], v: 'Eerdere tekst' }, { r: 'pupil_2_2', p: [1, 6], v: '' }] };
+      } else if (method === 'saveType') {
+        (window.savedFeedback ??= []).push(params);
+        result = { savedState: 1 };
       } else if (method === 'getEvaluations') {
         if (JSON.stringify(params) !== JSON.stringify(['5', 42, ['4'], '2', 0, ['3', '2']])) throw new Error('Wrong evaluation arguments');
         window.evaluationLoads = (window.evaluationLoads || 0) + 1;
@@ -767,6 +798,32 @@ try {
     [['A', 'Student A', '1'], ['B', 'Student B', '2']]);
   await connected.select('#class', '2');
   assert.equal(await connected.$$eval('#class-results tbody tr', rows => rows.length), 1);
+  await connected.click('#view-chart');
+  assert.deepEqual(await connected.$$eval('#chart-bars strong', els => els.map(el => el.textContent)), ['2 / 3']);
+  await connected.select('#class', 'all');
+  assert.deepEqual(await connected.$$eval('#chart-bars h3', els => els.map(el => el.textContent)), ['A', 'B']);
+  await connected.select('#class', '2');
+  await connected.click('#view-table');
+  await connected.click('#comments');
+  for (const name of ['Standaard', 'Alternatief']) {
+    await connected.click('#comment-new');
+    await connected.type('#comment-name', name);
+    await connected.type('#comment-body', name + ' {{Totaalscore}}');
+    await connected.click('#comment-save');
+  }
+  await connected.click('#comment-close');
+  await connected.click('#push');
+  await connected.click('#publish-comments');
+  await connected.waitForSelector('#feedback-list input:checked', { timeout: 3000 });
+  assert.equal(await connected.$$eval('#feedback-list input:checked', inputs => inputs.length), 2);
+  assert.match(await connected.$eval('#feedback-confirm', el => el.textContent), /1 bestaande/);
+  assert.equal(await connected.evaluate(() => window.savedFeedback), undefined);
+  await connected.click('#feedback-confirm');
+  await connected.waitForFunction(() => document.querySelector('#feedback-status').textContent.includes('opgeslagen voor 2'), { timeout: 3000 });
+  assert.deepEqual(await connected.evaluate(() => window.savedFeedback.map(p => p.slice(2, 4))),
+    [['pupil_1_1', 'Standaard 1'], ['pupil_2_2', 'Standaard 2']]);
+  await connected.click('#feedback-close');
+  assert.equal(await connected.$eval('#class', el => el.value), '2');
   await connected.click('[data-student="pupil_2_2"]');
   await connected.select('#report', 'report:6');
   await connected.waitForFunction(() => document.querySelector('#report').disabled === false);

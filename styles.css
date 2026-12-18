@@ -69,13 +69,47 @@ body:not(:has(dialog[open],input:focus,textarea:focus,select:focus,[contentedita
 body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.footer-hint){display:none}
 .class-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .class-title-row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
-#push-dialog{max-width:660px;overflow-wrap:anywhere}
+#push-dialog,#feedback-dialog{max-width:660px;overflow-wrap:anywhere}
+#feedback-list{max-height:40dvh;overflow:auto}
+#feedback-list label{display:flex;align-items:baseline;gap:10px;padding:12px 4px;border-bottom:1px solid var(--border)}
+#feedback-list input{width:16px;flex:none;margin:0}
+#feedback-list span{white-space:pre-wrap;line-height:1.5;font-size:14px;font-weight:400}
+#feedback-list strong{display:block;color:var(--accent)}
+.feedback-warning{background:#fff3e5;border-left:4px solid #ff520e;padding:12px;line-height:1.5}
+#feedback-dialog .dialog-actions{flex-wrap:wrap}
 #push-warning{background:#fff3e5;border-left:4px solid #ff520e;padding:12px;line-height:1.5}
 #push-list{max-height:30dvh;overflow:auto;padding-left:22px;line-height:1.7}
 #push-dialog .dialog-actions{flex-wrap:wrap}
 .class-heading label{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--accent)}
 .class-heading input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 #class-context{margin-top:5px;color:#51606f;font-size:13px}
+#class-controls,.chart-heading,#chart-stats{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.view-switch{display:flex}
+.view-switch button:first-child{border-radius:7px 0 0 7px}
+.view-switch button:last-child{border-radius:0 7px 7px 0}
+.view-switch [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+#class-chart{margin-top:20px;border:1px solid var(--border);border-radius:9px;background:white;font-variant-numeric:tabular-nums;container-type:inline-size}
+.chart-heading{padding:18px 20px;justify-content:space-between}
+.chart-heading label{flex:1 1 200px;min-width:0;max-width:380px}
+#chart-stats{gap:12px 28px;color:#51606f;font-size:12px}
+#chart-stats strong{display:block;color:var(--accent);font-size:18px;margin-top:5px}
+.chart-row{display:grid;grid-template-columns:clamp(125px,24%,260px) minmax(0,1fr) 100px;align-items:center;gap:16px;padding:13px 20px;border-top:1px solid #e8edf2;font-size:13px}
+.chart-row>:last-child{text-align:right}
+.chart-axis{color:#51606f;background:#f5f8fb;font-size:12px}
+.chart-axis div{display:grid;grid-template-columns:1fr auto 1fr}
+.chart-axis div span:last-child{text-align:right}
+#chart-bars h3{margin:0;padding:9px 20px;background:#e5f3ff;color:var(--accent);font-size:13px}
+.chart-track{position:relative;background:#edf2f6;border-radius:4px}
+.chart-track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px dashed #7e94a6}
+.chart-track div{height:14px;background:var(--accent);border-radius:4px}
+.chart-row.below-half strong{color:#bc2537}
+.below-half .chart-track div{background:#bc2537}
+@container (max-width:540px){
+  .chart-row{grid-template-columns:1fr auto;gap:8px;padding:12px}
+  .chart-row>div{grid-column:1/-1;grid-row:2}
+  .chart-heading{padding:12px}
+  .chart-heading label{max-width:none}
+}
 #class-overview p{margin:12px 0 0}
 .class-scroll{border:1px solid var(--border);border-radius:8px}
 .class-scroll.wide{overflow-x:auto}
@@ -124,8 +158,8 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 #comment-status{font-size:13px;color:var(--accent);margin-bottom:0}
 #exam-select{width:auto;min-width:150px;max-width:min(100%,320px);font-size:14px;text-overflow:ellipsis}
 @media(max-width:720px){#exam-select{width:100%;max-width:100%}}
-#export-dialog,#import-dialog{max-width:560px;padding:clamp(16px,4vw,28px)}
-#export-dialog .dialog-heading,#import-dialog .dialog-heading{margin:0}
+#export-dialog,#import-dialog,#publish-dialog{max-width:560px;padding:clamp(16px,4vw,28px)}
+:is(#export-dialog,#import-dialog,#publish-dialog) .dialog-heading{margin:0}
 #export-name{margin:4px 0 20px;color:#51606f;overflow-wrap:anywhere}
 .export-option{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;width:100%;margin-top:10px;padding:14px;text-align:left}
 .export-option span{border-radius:4px;padding:4px 7px;background:#e5f3ff;color:var(--accent);font-size:11px;font-weight:650}

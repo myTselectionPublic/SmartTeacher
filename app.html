@@ -35,13 +35,32 @@
             <div class="class-title-row">
               <h1 id="class-title" tabindex="-1">Klasoverzicht</h1>
               <button id="comments" aria-haspopup="dialog">Vakcommentaar</button>
-              <button id="push" aria-haspopup="dialog" aria-controls="push-dialog" hidden>Naar Smartschool</button>
+              <button id="push" class="with-icon" aria-haspopup="dialog" aria-controls="publish-dialog" hidden>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Publiceer in Smartschool
+              </button>
             </div>
             <div id="class-context"></div>
           </div>
-          <label><input id="show-categories" type="checkbox" checked aria-controls="class-results">Subcategorieën tonen</label>
+          <div id="class-controls">
+            <label><input id="show-categories" type="checkbox" checked aria-controls="class-results class-chart">Subcategorieën tonen</label>
+            <div class="view-switch" role="group" aria-label="Weergave klasoverzicht">
+              <button id="view-table" class="with-icon" aria-pressed="true" aria-controls="class-results">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></svg>Tabel
+              </button>
+              <button id="view-chart" class="with-icon" aria-pressed="false" aria-controls="class-chart">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v18h17M8 6h12M8 11h7M8 16h10"/></svg>Grafiek
+              </button>
+            </div>
+          </div>
         </div>
         <div class="class-scroll" tabindex="0"><table id="class-results" aria-labelledby="class-title"></table></div>
+        <section id="class-chart" aria-label="Scores per leerling" hidden>
+          <div class="chart-heading">
+            <label>Score<select id="chart-metric" aria-controls="chart-bars"></select></label>
+            <div id="chart-stats"></div>
+          </div>
+          <div id="chart-bars"></div>
+        </section>
         <p class="muted" id="class-legend">— Geen score ingevoerd · * Voorlopige score. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee.</p>
       </section>
       <div id="empty" class="empty"><span class="empty-icon">Σ</span><h1>Meer aandacht voor het nakijken.</h1><p>Kies je richting, klas, vak en rapport.<br>Stel je vragen in en tel punten met één toetsaanslag.</p><button id="demo">Probeer met voorbeeldgegevens</button></div>
@@ -75,7 +94,7 @@
       <button id="comment-insert-all">Alle velden invoegen</button>
     </div>
     <div class="comment-line">
-      <label>Standaard voor dit examen<select id="comment-default"></select></label>
+      <label>Standaard voor dit rapport<select id="comment-default"></select></label>
     </div>
     <div class="comment-preview">
       <div class="comment-line">
@@ -83,6 +102,7 @@
       </div>
       <div class="comment-line">
         <strong id="preview-label">Voorbeeld</strong>
+        <button id="comment-push" aria-haspopup="dialog" aria-controls="feedback-dialog" hidden>Opslaan in Smartschool</button>
         <button id="comment-read" class="with-icon" aria-haspopup="dialog" title="Lees per leerling de opgeslagen tekst voor">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>Voorlezen
         </button>
@@ -115,6 +135,32 @@
         Volgende leerling<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
       </button>
     </div>
+  </dialog>
+  <dialog id="feedback-dialog" aria-labelledby="feedback-title">
+    <h2 id="feedback-title">Vakcommentaar opslaan in Smartschool?</h2>
+    <p id="feedback-context"></p>
+    <p class="feedback-warning"><strong>Let op!</strong> <span id="feedback-scope"></span> Je kunt deze wijziging niet ongedaan maken in SmartTeacher.</p>
+    <div id="feedback-list"></div>
+    <p id="feedback-status" role="status"></p>
+    <div class="dialog-actions">
+      <button id="feedback-close" autofocus>Annuleren</button>
+      <button id="feedback-confirm" class="primary">Vakcommentaar opslaan</button>
+    </div>
+  </dialog>
+  <dialog id="publish-dialog" aria-labelledby="publish-title">
+    <div class="dialog-heading">
+      <h2 id="publish-title">Publiceer in Smartschool</h2>
+      <button id="close-publish" aria-label="Sluiten" autofocus>✕</button>
+    </div>
+    <p>Wat wil je publiceren? Je kunt alles controleren voordat je bevestigt.</p>
+    <button id="publish-evaluations" class="export-option" aria-haspopup="dialog" aria-controls="push-dialog">
+      <strong>Evaluaties</strong>
+      <small>Maak per onderdeel een evaluatie aan met de definitieve scores. De evaluaties blijven ongepubliceerd in Smartschool.</small>
+    </button>
+    <button id="publish-comments" class="export-option" aria-haspopup="dialog" aria-controls="feedback-dialog">
+      <strong>Vakcommentaar</strong>
+      <small>Vul de standaardtekst in voor alle leerlingen van de groep, ook als je één klas bekijkt. Controleer de teksten vóór het opslaan.</small>
+    </button>
   </dialog>
   <dialog id="push-dialog" aria-labelledby="push-title">
     <h2 id="push-title">Evaluaties aanmaken in Smartschool?</h2>

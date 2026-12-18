@@ -17,10 +17,10 @@ function commentLayout(exam, fields) {
   return lines.join('\n');
 }
 
-export function initComments({ exam, pupils, persist }) {
+export function initComments({ exam, pupils, persist, destination }) {
   const el = key => document.getElementById('comment-' + key);
   const dialog = el('dialog'), body = el('body'), name = el('name');
-  let data, roster, fields, editing, dirty;
+  let data, roster, fields, editing, dirty, school, wholeGroup;
   const student = () => roster.find(s => s.id === el('student').value);
   const find = id => data.templates.find(t => t.id === id);
   const selected = () => selectedComment(data);
@@ -60,16 +60,21 @@ export function initComments({ exam, pupils, persist }) {
     options('default', 'Geen standaard', data.defaultId);
     preview();
   }
-  document.getElementById('comments').onclick = () => {
+  function openEditor(group = false) {
+    wholeGroup = group;
     data = structuredClone(exam().comments ?? { templates: [], defaultId: '', choices: {} });
-    roster = pupils();
+    roster = pupils(group);
+    school = destination();
+    el('push').hidden = !school;
+    el('push').textContent = group ? 'Standaardtekst voor de hele groep controleren' : 'Opslaan in Smartschool';
     fields = commentFields(exam());
     el('field').replaceChildren(...fields.map(f => new Option(f.token.slice(2, -2), f.token)));
     el('student').replaceChildren(...roster.map(s => new Option(s.label, s.id)));
     edit(selected() ?? data.templates[0]);
     dialog.showModal();
     dialog.scrollTop = 0;
-  };
+  }
+  document.getElementById('comments').onclick = () => openEditor();
   function save() {
     exam().comments = structuredClone(data);
     persist();
@@ -143,7 +148,147 @@ export function initComments({ exam, pupils, persist }) {
       status('Gekopieerd. Plak de tekst in Smartschool.');
     } catch { status('Selecteer de voorbeeldtekst en kopieer met Ctrl+C.'); }
   };
+  el('push').onclick = () => {
+    if (!school) return;
+    if (dirty || !editing) return status('Sla de tekst eerst op of kies een opgeslagen tekst.');
+    if (!school.report) return status('Geen uniek rapport gevonden voor deze periode. Kies een rapport in het hoofdvenster bij Rapport / periode.');
+    const template = wholeGroup ? selected() : editing;
+    if (!template) return status('Kies eerst een standaardtekst bij Standaard voor dit rapport.');
+    reviewComments(exam(), roster, template, school.report, school, wholeGroup);
+  };
   initReader(exam, () => roster, () => el('student').selectedIndex);
+  return () => {
+    const target = destination();
+    if (!target) return;
+    const template = selectedComment(exam().comments);
+    if (!template) {
+      openEditor(true);
+      status('Maak een tekst aan of kies een standaardtekst bij Standaard voor dit rapport.');
+      return;
+    }
+    if (!target.report) {
+      openEditor(true);
+      status('Geen uniek rapport gevonden voor deze periode. Kies een rapport in het hoofdvenster bij Rapport / periode.');
+      return;
+    }
+    reviewComments(exam(), pupils(true), template, target.report, target, true);
+  };
+}
+
+export function commentPlan(exam, roster, template, reportID, data) {
+  const limit = Number(data.length) || 255;
+  return roster.map(pupil => {
+    const { text, incomplete } = previewComment(exam, pupil, template);
+    const cells = data.cells.filter(c => c.r === pupil.id);
+    const cell = cells[0];
+    let skip = '';
+    if (incomplete || !text.trim()) skip = 'Onvolledige tekst';
+    else if (limit > 0 && text.length > limit) skip = `Te lang (${text.length}/${limit})`;
+    else if (cells.length !== 1 || Number(cell.p?.[0]) !== 1 || String(cell.p?.[1]) !== reportID ||
+      typeof cell.v !== 'string' || pupil.id.split('_')[2] !== String(pupil.classID)) skip = 'Geen bewerkbaar rapportveld';
+    const value = cell?.v ?? '';
+    const existing = /\btooltip\s*=\s*["'][^"']+/i.test(value) ||
+      !!String(value).replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ').trim();
+    return { pupil, text, skip, existing, value };
+  });
+}
+
+async function reviewComments(exam, roster, template, report, school, wholeGroup) {
+  const { account, course, classes, request } = school;
+  const path = [course.modelID, course.groupID], reportID = report.rpcId;
+  const part = key => document.getElementById('feedback-' + key);
+  const dialog = part('dialog'), close = part('close'), confirm = part('confirm'), list = part('list');
+  const status = text => { part('status').textContent = text; };
+  const owners = new Set(classes.filter(c => roster.some(p => p.classID === String(c.classID))).map(c => c.ownerID));
+  async function load() {
+    if (String(await request('getSessionUser', [])) !== String(account)) throw new Error('De aangemelde leerkracht is gewijzigd.');
+    for (const owner of owners) {
+      const init = await request('init', [[course.courseID], [owner], account, path, 0, 0]);
+      if (!init.reports?.some(r => String(r.id) === reportID && Number(r.open) === 1))
+        throw new Error('Dit rapport is gesloten of niet beschikbaar voor alle geselecteerde klassen.');
+    }
+    const data = await request('getReportsResults', [path, [course.courseID], reportID, account]);
+    return commentPlan(exam, roster, template, reportID, data);
+  }
+  part('scope').textContent = wholeGroup
+    ? 'De standaardtekst geldt voor de hele groep. Alle geldige teksten zijn aangevinkt, ook als ze bestaand vakcommentaar vervangen. Vink leerlingen uit om hun tekst te behouden.'
+    : 'De aangevinkte teksten komen op het rapport van de leerlingen. Vink een bestaande tekst alleen aan als je die wilt vervangen.';
+  part('context').textContent = [new URL(school.school).hostname, course.direction, course.course, report.name,
+    [...new Set(roster.map(p => p.className))].join(', '), exam.name, template.name].join(' · ');
+  list.replaceChildren();
+  confirm.disabled = close.disabled = false;
+  confirm.textContent = 'Vakcommentaar opslaan';
+  confirm.hidden = true;
+  close.textContent = 'Annuleren';
+  close.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (close.disabled) event.preventDefault(); };
+  const cleanup = () => {
+    list.replaceChildren();
+    confirm.onclick = null;
+    dialog.onclose = null;
+  };
+  dialog.onclose = cleanup;
+  const current = () => dialog.open && dialog.onclose === cleanup;
+  status('Rapport controleren…');
+  dialog.showModal();
+  let plan;
+  try { plan = await load(); }
+  catch (error) { if (current()) status(error.message); return; }
+  if (!current()) return;
+  const checked = () => plan.filter(item => item.box.checked && !item.skip);
+  const update = () => {
+    const items = checked();
+    confirm.disabled = !items.length;
+    const replacements = items.filter(i => i.existing).length;
+    confirm.textContent = replacements ? `Opslaan en ${replacements} bestaande tekst(en) vervangen` : 'Vakcommentaar opslaan';
+    status(`${items.length} van ${plan.length} geselecteerd. Bestaande teksten vervangen: ${replacements}.`);
+  };
+  for (const item of plan) {
+    const row = document.createElement('label'), box = document.createElement('input');
+    const content = document.createElement('span'), title = document.createElement('strong');
+    item.box = box;
+    box.type = 'checkbox';
+    box.disabled = !!item.skip;
+    box.checked = !item.skip && (wholeGroup || !item.existing);
+    box.onchange = update;
+    title.textContent = item.pupil.label + (item.skip ? ' · ' + item.skip : item.existing ? ' · Bestaande tekst vervangen' : '');
+    content.append(title, item.text);
+    row.append(box, content);
+    list.append(row);
+  }
+  update();
+  confirm.hidden = false;
+  confirm.onclick = async () => {
+    const items = checked();
+    if (!items.length || close.disabled) return;
+    confirm.hidden = close.disabled = true;
+    plan.forEach(item => { item.box.disabled = true; });
+    let saved = 0;
+    status('Rapport opnieuw controleren…');
+    try {
+      await navigator.locks.request('smartteacher-push-' + school.school, async () => {
+        const fresh = await load();
+        for (const item of items) {
+          const now = fresh.find(entry => entry.pupil.id === item.pupil.id);
+          if (!now || now.skip || now.value !== item.value || now.text !== item.text)
+            throw new Error('De rapportvelden zijn gewijzigd. Controleer het overzicht opnieuw.');
+        }
+        for (const item of items) {
+          const result = await request('saveType', ['info', course.courseID + '_info', item.pupil.id,
+            item.text, ['1', reportID], path]);
+          if (Number(result?.savedState) !== 1) throw new Error('Smartschool bevestigde de tekst niet.');
+          status(`${++saved} van ${items.length} opgeslagen.`);
+        }
+      });
+      status(`Vakcommentaar opgeslagen voor ${saved} van ${items.length} leerlingen.`);
+    } catch (error) {
+      status(`Gestopt. ${error.message} ${saved} van ${items.length} bevestigd. Controleer het rapport in Smartschool.`);
+    } finally {
+      close.disabled = false;
+      close.textContent = 'Sluiten';
+      close.focus();
+    }
+  };
 }
 
 const small = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen',

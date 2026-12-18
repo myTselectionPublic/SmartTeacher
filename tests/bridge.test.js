@@ -21,7 +21,7 @@ test('bridge blocks unscoped writes and unrelated hosts and handles expired sess
   globalThis.location = { protocol: 'https:', hostname: 'example.smartschool.be' };
   globalThis.fetch = async () => { throw new Error('Should not fetch'); };
   assert.equal((await smartschoolRpc('setScore', [], 42)).ok, false);
-  for (const method of ['saveEvaluation', 'saveGrade']) {
+  for (const method of ['saveEvaluation', 'saveGrade', 'saveType']) {
     assert.equal((await smartschoolRpc(method, [], 42)).ok, false);
     assert.equal((await smartschoolRpc(method, [], 42, 'https://other.smartschool.be')).ok, false);
   }
