@@ -1,7 +1,10 @@
 {
   "name": "smartteacher",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.test.js" }
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "store:assets": "node tools/store-assets.mjs"
+  }
 }

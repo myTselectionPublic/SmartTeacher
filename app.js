@@ -5,15 +5,15 @@ import { classWorkbook, commentWorkbook } from './excel.js';
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
 if (session) {
-  const favicon = document.createElement('link');
+  const favicon = document.querySelector('link[rel="icon"]') ?? document.createElement('link');
   favicon.rel = 'icon';
   favicon.type = 'image/png';
   document.head.append(favicon);
   session.onChanged.addListener(({ favicon: change }) => {
-    if (change?.newValue) favicon.href = change.newValue;
+    if (change?.newValue) { favicon.href = change.newValue; favicon.dataset.sessionUpdated = 'true'; }
   });
   session.get('favicon').then(saved => {
-    if (saved.favicon && !favicon.hasAttribute('href')) favicon.href = saved.favicon;
+    if (saved.favicon && !favicon.dataset.sessionUpdated) favicon.href = saved.favicon;
   });
 }
 const params = new URLSearchParams(location.search);

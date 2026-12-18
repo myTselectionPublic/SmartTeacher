@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="nl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SmartTeacher</title><link rel="stylesheet" href="styles.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SmartTeacher</title><link rel="icon" type="image/png" href="icons/icon-32.png"><link rel="stylesheet" href="styles.css"></head>
 <body>
-  <header class="topbar"><div class="brand"><span class="brand-icon">Σ</span><div>SmartTeacher<small>SMARTSCHOOL WERKRUIMTE</small></div></div>
+  <header class="topbar"><div class="brand"><img class="brand-icon" src="icons/icon-48.png" alt="" width="40" height="40"><div>SmartTeacher<small>SMARTSCHOOL WERKRUIMTE</small></div></div>
     <div class="connection"><span id="connection">Niet verbonden</span>
       <button id="connect"><span>Verbinden</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v6h-6M3 21v-6h6M3.5 9a9 9 0 0 1 15-3.5L21 9M3 15l2.5 3.5a9 9 0 0 0 15-3.5"/></svg></button>
     </div>
@@ -17,7 +17,7 @@
   <div class="workspace">
     <aside>
       <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
-      <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Voortgang wordt op deze computer opgeslagen.</p></aside>
+      <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Bij verbinden leest SmartTeacher naam-/klasgegevens en je puntenboekindeling uit Smartschool. Examens en scores blijven in dit browserprofiel. Geen automatische verzending van scores.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy en gegevens verwijderen</a></p></aside>
     <main>
       <div class="exam-toolbar"><label>Examen<select id="exam-select" disabled></select></label><button id="new-exam" disabled>+ Nieuw examen</button><button id="edit-exam" disabled>Vragen instellen</button><button id="delete-exam" class="remove" disabled>Examen verwijderen</button><div class="spacer"></div><button id="export" aria-haspopup="dialog" aria-controls="export-dialog" disabled>Exporteren</button><label class="button">Importeren<input id="import" type="file" accept=".json,application/json" hidden></label></div>
       <div id="no-exams" class="empty" hidden><h1>Nog geen examens</h1><p>Kies + Nieuw examen of importeer een back-up.</p></div>

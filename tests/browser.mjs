@@ -11,7 +11,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const server = http.createServer(async (req, res) => {
   const name = new URL(req.url, 'http://localhost').pathname;
-  if (!/^\/[a-z-]+\.(js|css|html)$/.test(name)) { res.writeHead(404).end(); return; }
+    if (!/^\/(?:[a-z-]+\.(js|css|html)|icons\/icon-(16|32|48|128)\.png)$/.test(name)) { res.writeHead(404).end(); return; }
   try { const file = path.join(root, name); res.setHeader('Content-Type', types[path.extname(file)]); res.end(await fs.readFile(file)); }
   catch { res.writeHead(404).end(); }
 });
@@ -231,7 +231,7 @@ try {
   if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH, fullPage: true });
 
   // Dates and independent section/category scaling survive save, rename and reload.
-  const scaledContext = await browser.createIncognitoBrowserContext();
+  const scaledContext = await browser.createBrowserContext();
   const scaled = await scaledContext.newPage();
   scaled.on('pageerror', e => errors.push(e.message));
   await scaled.goto(`${base}?demo=1`); await scaled.waitForSelector('.question.active');
@@ -385,6 +385,8 @@ try {
     window.spoken = [];
     window.stops = 0;
     window.playback = [];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    speechSynthesis.getVoices = () => [{ lang: 'nl-BE', localService: false }];
     speechSynthesis.pause = () => window.playback.push('pause');
     speechSynthesis.resume = () => window.playback.push('resume');
     speechSynthesis.speak = utterance => window.spoken.push(utterance);
@@ -396,6 +398,19 @@ try {
   assert.deepEqual(await spoken(), []);
   assert.match(await scaled.$eval('#reader-status', el => el.textContent), /Gepauzeerd/);
   await scaled.click('#reader-play');
+  assert.deepEqual(await spoken(), []);
+  assert.match(await scaled.$eval('#reader-status', el => el.textContent), /Geen lokale Nederlandse stem/);
+  await scaled.evaluate(() => { speechSynthesis.getVoices = () => []; });
+  await scaled.click('#reader-play');
+  assert.deepEqual(await spoken(), []);
+  await scaled.evaluate(() => { speechSynthesis.getVoices = () => [{lang:'en-US',localService:true}]; });
+  await scaled.click('#reader-play');
+  assert.deepEqual(await spoken(), []);
+  await scaled.evaluate(() => { speechSynthesis.getVoices = () => [
+    {lang:'nl-NL',localService:true}, {lang:'nl-BE',localService:false}, {lang:'nl-BE',localService:true}
+  ]; });
+  await scaled.click('#reader-play');
+  assert.deepEqual(await scaled.evaluate(() => [window.spoken[0].voice.lang, window.spoken[0].voice.localService]), ['nl-BE',true]);
   assert.equal(await scaled.$eval('#reader-play', el => el.innerText.trim()), 'Pauzeren');
   await scaled.click('#reader-play');
   assert.equal(await scaled.$eval('#reader-play', el => el.innerText.trim()), 'Afspelen');

@@ -1,0 +1,89 @@
+# SmartTeacher 1.2.5 — Chrome Web Store submission
+
+This is the copy-and-paste submission kit. It does not publish the extension or deploy a website. Upload `SmartTeacher.zip`, not the repository or a ZIP of the whole folder.
+
+## Store listing (Dutch)
+
+**Name:** SmartTeacher
+
+**Summary (also in manifest):** Tel examenpunten per vraag, onderdeel en categorie met AZERTY-sneltoetsen.
+
+**Suggested category:** Education, if available in the dashboard. **Language:** Dutch. **Price:** Free. **Initial distribution recommendation:** Unlisted pilot, then public after teacher validation. Publisher chooses countries and visibility.
+
+**Detailed description:**
+
+SmartTeacher helpt leerkrachten om examens vlot na te kijken bij hun Smartschool-klassen. Stel je examenonderdelen en categorieën in, voer punten in met Belgische AZERTY-sneltoetsen en volg de resultaten per leerling en klas.
+
+• Snel punten invoeren met h, j, k, l, m, ù en n, of een getal gevolgd door Enter.
+• Examenonderdelen, categorieën en omrekening van punten instellen.
+• Klasoverzicht met gemiddelden, medianen en voortgang bekijken.
+• Vakcommentaar opbouwen met velden voor namen, punten en maxima.
+• Commentaar voorlezen met een lokale Nederlandse systeemstem.
+• Examenopbouw en back-ups bewaren als JSON; resultaten exporteren naar CSV of Excel.
+
+Voor je eigen klassen heb je een bestaande Smartschool-aanmelding en toegang tot Skore nodig. Open je aangemelde schooltab en klik op SmartTeacher. Je kunt de functies ook zonder schoolaccount proberen met fictieve voorbeeldgegevens.
+
+Examens, punten en sjablonen worden lokaal bewaard in je browserprofiel. SmartTeacher heeft geen eigen backend, advertenties of analytics. Alleen leesaanvragen naar je Smartschool-omgeving worden uitgevoerd; punten worden niet teruggeschreven naar Smartschool. Exporteren en kopiëren gebeuren op jouw verzoek. Maak regelmatig een JSON-back-up.
+
+Voorlezen vereist een Nederlandse stem die de browser als lokaal meldt. Zonder geschikte lokale stem start het voorlezen niet.
+
+SmartTeacher is een onafhankelijke extensie en is niet verbonden aan of goedgekeurd door Smartschool. Gebruik de extensie volgens de afspraken van je school. Raadpleeg het privacybeleid voor de gebruikte gegevens, opslag en verwijdering.
+
+## Assets to upload
+
+| Field | File | Size |
+| --- | --- | --- |
+| Extension/store icon | `store-assets/store-icon-128.png` | 128×128 PNG, transparent padding |
+| Small promotional tile | `store-assets/promo-440x280.png` | 440×280 PNG |
+| Screenshot 1: scoring | `store-assets/01-scoring-1280x800.png` | 1280×800 PNG |
+| Screenshot 2: class overview | `store-assets/02-class-overview-1280x800.png` | 1280×800 PNG |
+| Screenshot 3: comments | `store-assets/03-comments-1280x800.png` | 1280×800 PNG |
+
+Artwork is original canvas drawing from `icon.js`. Screenshots show the actual built-in fictional demo in a fresh browser profile. No school login, pupil export or existing screenshot is used. Rebuild with `npm run store:assets`. The optional marquee is not supplied.
+
+## Privacy practices — ready-to-paste answers
+
+**Single purpose:** Help teachers grade exams for their existing Smartschool classes by entering question scores, calculating section/category totals and producing class reports and feedback locally.
+
+**scripting:** Execute a bundled, read-only RPC adapter inside the teacher's signed-in Smartschool tab. This reuses the site's existing authenticated session to load the teacher's navigation, roster and evaluation headings. Only five explicitly allowlisted read methods are accepted. No grades are submitted.
+
+**storage:** Save exam definitions, scores, comment templates and selected exam in chrome.storage.local for persistence across workspace reloads. Keep tab connection state and the generated favicon in chrome.storage.session. No chrome.storage.sync is used.
+
+**Host access (both Smartschool patterns):** Find the user's Smartschool tabs and execute those reads on the selected school's HTTPS origin. Schools have different subdomains under smartschool.be or smartschool.nl, so access is limited to these two services. The extension does not inspect unrelated websites or gather general browsing history.
+
+**Remote code:** No. All executable code is bundled in the ZIP. Requests to Smartschool return JSON data, not code. There are no CDN scripts, remote libraries, eval or remote executable imports in the extension. Browser tooling remains outside the ZIP.
+
+**Data usage:** Disclose personally identifiable information (names and teacher/pupil identifiers) and website content (rosters, class/course/report/evaluation information and locally entered exam results/comments). The extension discovers school tab URLs for its functionality; explain this limited URL handling if the dashboard asks about browsing information. It does not collect general browsing history, passwords, authentication tokens, financial/health data, private messages, location or interaction analytics. It reuses the existing school session for authenticated reads; it does not extract cookies. Do not select a blanket “does not handle user data” answer: local processing must also be disclosed. Match the live dashboard definitions when selecting categories.
+
+**Limited-use certifications:** Data is not sold or transferred to third parties outside the stated functionality; not used for unrelated purposes or creditworthiness/lending decisions. There is no developer collection endpoint. Exports and clipboard transfers are explicitly initiated by the teacher. Speech is restricted to local Dutch voices. The publisher must review and make the dashboard certifications.
+
+**Privacy policy URL:** Host the exact `privacy.html` file at a publicly accessible HTTPS URL. The bundled extension URL is insufficient for the dashboard. For example, after explicitly enabling GitHub Pages for the intended public repository, the expected path would be `https://mytselectionpublic.github.io/SmartTeacher/privacy.html`. This URL has NOT been deployed or verified. An existing website is equally suitable. Test without signing in.
+
+**Support/contact:** Supply your monitored publisher support email in the dashboard. The source remote is `https://github.com/myTselectionPublic/SmartTeacher`; confirm it is publicly accessible before using it as a website/support link. Its availability was not verified. Do not use a public issue for pupil information. No email address or publisher legal identity has been invented in this kit.
+
+## Test instructions for the reviewer (English)
+
+1. Install the uploaded extension and click its toolbar icon. With no Smartschool tab open, choose “Probeer met voorbeeldgegevens”. Alternatively, after opening the workspace append `?demo=1` to its extension app.html URL. No credentials are required for the demo. All five pupils are fictional.
+2. Select a pupil and enter points using j (1), l (2), ù (3) or n (0); or type a number then Enter. Results update locally. X moves to the next pupil; Ctrl+Z undoes a scoring change.
+3. Use “Vragen instellen” to inspect exam sections/categories; cancel to preserve the demo. Use “Klasoverzicht” to see section/category results and statistics.
+4. Open “Vakcommentaar”, create a named template, choose “Alle velden invoegen”, then “Tekst opslaan”. Preview another pupil. Only complete score placeholders may be copied or spoken. The reader starts paused, supports manual previous/next navigation, and requires a local Dutch voice. No text is sent to an online voice.
+5. “Exporteren” offers definition-only JSON, full backup JSON, class overview XLSX, feedback XLSX and detailed CSV. Exports are generated on the device. Definition-only exports have no pupil scores.
+6. Open “Privacy en gegevens verwijderen” in the roster sidebar to inspect the bundled privacy policy.
+7. Live integration requires a teacher account with Skore access on a Smartschool school subdomain. The extension reuses that tab's existing login, reads the roster and evaluation headings, and does not submit grades. The demo does not validate live school integration. If full authenticated access is required by review, the publisher must arrange an authorized test environment with synthetic data; a real pupil account or personal school credentials must not be shared.
+
+## Publisher actions still required
+
+- Confirm publisher identity and monitored support email; register and verify the Chrome Web Store developer account.
+- Host `privacy.html` at a public HTTPS URL and verify it signed out. Ensure the listing support channel named by the policy exists.
+- Perform an authorized live school smoke test: correct roster, report selection, a fictional/practice exam, reload persistence, backup/export and import. Automated tests intercept school responses and do not establish live compatibility.
+- Back up exams before moving from an unpacked installation to the store installation: IDs/storage may differ. Restore full backups under the same school/teacher/group/report context. Keep the old installation until checked.
+- Review listing, images and privacy declarations, upload `SmartTeacher.zip`, choose audience/countries, paste reviewer instructions, then submit. Deferred publishing is recommended so approval does not automatically make it public.
+
+## Sources checked while preparing this kit
+
+- [Prepare the package](https://developer.chrome.com/docs/webstore/prepare)
+- [Image specifications](https://developer.chrome.com/docs/webstore/images)
+- [Privacy fields](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy)
+- [Local data handling still requires disclosure](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
+- [Developer policies](https://developer.chrome.com/docs/webstore/program-policies/policies)
+- [Upload and submit](https://developer.chrome.com/docs/webstore/publish)

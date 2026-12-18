@@ -222,11 +222,15 @@ function initReader(exam, pupils, startIndex) {
       speech.resume();
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(readingText(part('text').textContent));
     const voices = speech.getVoices().filter(v => v.localService && /^nl\b/i.test(v.lang));
     const voice = voices.find(v => v.lang.toLowerCase() === 'nl-be') ?? voices[0];
-    utterance.lang = voice?.lang ?? 'nl-BE';
-    if (voice) utterance.voice = voice;
+    if (!voice) {
+      controls('Geen lokale Nederlandse stem beschikbaar. Installeer een Nederlandse stem in je besturingssysteem en probeer opnieuw.');
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(readingText(part('text').textContent));
+    utterance.lang = voice.lang;
+    utterance.voice = voice;
     current = utterance;
     function finish(message, completed = false) {
       if (current !== utterance) return;
