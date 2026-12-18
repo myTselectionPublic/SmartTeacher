@@ -196,13 +196,11 @@ async function loadCourse() {
   select('report', reports);
   await loadReport();
 }
-async function loadReport() {
-  const report = selectedReport(); contextKey = null; history = []; db = { exams: [], selected: null }; render();
-  if (!report) { notice('Dit puntenboek bevat geen rapporten of periodes.', true); return; }
-  const keyFor = classID => ['examenteller-v1', origin, teacher, workyear, chosen.modelID, chosen.groupID, classID, chosen.courseID, report.id].join('|');
-  const key = keyFor(demo ? chosen.classID : 'all');
-  const classes = new Map(courseClasses.map(o => [keyFor(o.classID), o.className]));
-  legacyKeys = [...classes.keys()];
+async function readReportStore(entries, reportID) {
+  const course = entries[0];
+  const keyFor = classID => ['examenteller-v1', origin, teacher, workyear, course.modelID, course.groupID, classID, course.courseID, reportID].join('|');
+  const key = keyFor(demo ? course.classID : 'all');
+  const classes = new Map(entries.map(o => [keyFor(o.classID), o.className]));
   await saveChain;
   let stored = await read(key);
   let migrate = false;
@@ -228,8 +226,16 @@ async function loadReport() {
   if (stored) {
     if (!Array.isArray(stored.exams)) throw new Error('De opgeslagen examens zijn niet leesbaar. Importeer een back-up.');
     migrate ||= stored.exams.some(e => !e.categories || questions(e).some(q => 'label' in q));
-    stored.exams.forEach(validateExam); db = stored;
+    stored.exams.forEach(validateExam);
   }
+  return { key, stored, migrate, oldKeys: [...classes.keys()] };
+}
+async function loadReport() {
+  const report = selectedReport(); contextKey = null; history = []; db = { exams: [], selected: null }; render();
+  if (!report) { notice('Dit puntenboek bevat geen rapporten of periodes.', true); return; }
+  const { key, stored, migrate, oldKeys } = await readReportStore(courseClasses, report.id);
+  legacyKeys = oldKeys;
+  if (stored) db = stored;
   contextKey = key;
   if (migrate) persist();
   if (demo && !stored) {
@@ -1075,6 +1081,7 @@ $('exam-form').onsubmit = event => {
   catch (error) { $('editor-error').textContent = error.message; }
 };
 $('export').onclick = () => {
+  $('copy-setup').hidden = demo;
   $('export-name').textContent = exam().name;
   $('export-scope').textContent = $('class').value === 'all' ? 'Alle klassen in de groep.' : `Alleen klas ${classLabel()}.`;
   $('excel').disabled = !students.length;
@@ -1097,9 +1104,8 @@ $('excel').onclick = () => {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   } catch (error) { notice(error.message, true); }
 };
-$('backup-setup').onclick = () => {
-  const { id, name, categories, sections, comments } = exam();
-  const setup = {
+function examSetup({ id, name, categories, sections, comments }) {
+  return {
     id, name, categories, scores: {},
     comments: comments && { templates: comments.templates, defaultId: comments.defaultId, choices: {} },
     sections: sections.map(({ id, name, abbreviation, date, mode, useCategories, maxScore, categoryMaxima, questions }) => ({
@@ -1107,7 +1113,85 @@ $('backup-setup').onclick = () => {
       questions: questions.map(({ id, max, category }) => ({ id, max, category }))
     }))
   };
-  download(`${name}-examenopbouw.json`, JSON.stringify({ version: 1, setupOnly: true, exam: setup }, null, 2), 'application/json');
+}
+$('backup-setup').onclick = () => {
+  const setup = examSetup(exam());
+  download(`${setup.name}-examenopbouw.json`, JSON.stringify({ version: 1, setupOnly: true, exam: setup }, null, 2), 'application/json');
+};
+$('copy-setup').onclick = () => {
+  if (demo || !exam() || !contextKey) return;
+  const dialog = $('copy-dialog'), course = $('copy-course'), report = $('copy-report');
+  const confirm = $('copy-confirm'), cancel = $('copy-cancel'), status = $('copy-status');
+  const setup = structuredClone(examSetup(exam()));
+  const school = origin, sourceReport = selectedReport().id;
+  const courseKey = o => [o.modelID, o.groupID, o.courseID].join(':');
+  const current = courseKey(chosen), destinations = new Map();
+  for (const entry of options) {
+    const id = courseKey(entry);
+    if (!destinations.has(id)) destinations.set(id, []);
+    destinations.get(id).push(entry);
+  }
+  const choices = [...destinations].map(([id, entries]) => {
+    const first = entries[0];
+    const names = [...new Set(entries.map(o => o.className))].sort(classOrder.compare);
+    return { id, name: [first.year, first.direction, names.join(', '), first.course].join(' · ') };
+  }).sort((a, b) => classOrder.compare(a.name, b.name));
+  select('copy-course', choices, current);
+  $('copy-source').textContent = `${setup.name} · Onderdelen: ${setup.sections.length} · Sjablonen: ${setup.comments?.templates.length ?? 0}`;
+  report.onchange = () => { confirm.disabled = !report.value; };
+  async function loadTargets() {
+    const target = course.value;
+    confirm.disabled = report.disabled = true;
+    report.replaceChildren();
+    status.textContent = 'Rapporten laden…';
+    const active = () => dialog.open && course.onchange === loadTargets && course.value === target;
+    try {
+      let available = reports;
+      if (target !== current) {
+        const byId = new Map(), owners = new Set();
+        for (const entry of destinations.get(target)) {
+          if (owners.has(entry.ownerID)) continue;
+          owners.add(entry.ownerID);
+          const result = await rpc('init', [[entry.courseID], [entry.ownerID], teacher, [entry.modelID, entry.groupID], 0, 0], school);
+          if (!active()) return;
+          for (const r of reportOptions(result)) byId.set(r.id, r);
+        }
+        available = [...byId.values()];
+      }
+      const targets = available.filter(r => target !== current || r.id !== sourceReport);
+      report.replaceChildren(new Option('Kies een rapport of periode', ''), ...targets.map(r => new Option(r.name, r.id)));
+      report.disabled = !targets.length;
+      status.textContent = targets.length ? '' : 'Geen ander rapport beschikbaar. Kies een andere groep of een ander vak.';
+    } catch (error) {
+      if (active()) status.textContent = error.message;
+    }
+  }
+  course.onchange = loadTargets;
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+  confirm.onclick = async () => {
+    if (confirm.disabled || !report.value || (course.value === current && report.value === sourceReport)) return;
+    confirm.disabled = cancel.disabled = course.disabled = report.disabled = true;
+    try {
+      const { key, stored } = await readReportStore(destinations.get(course.value), report.value);
+      const destination = stored ?? { exams: [] };
+      const copy = validateExam({ ...setup, id: uid() });
+      let suffix = 2;
+      while (destination.exams.some(e => e.name === copy.name)) copy.name = `${setup.name} (${suffix++})`;
+      destination.exams.push(copy);
+      destination.selected = copy.id;
+      await chrome.storage.local.set({ [key]: destination });
+      dialog.close();
+      notice(`“${copy.name}” zonder scores gekopieerd naar ${course.selectedOptions[0].textContent} · ${report.selectedOptions[0].textContent}.`);
+    } catch (error) {
+      status.textContent = 'Kopiëren mislukt. ' + error.message;
+    } finally {
+      confirm.disabled = cancel.disabled = course.disabled = report.disabled = false;
+    }
+  };
+  $('export-dialog').close();
+  dialog.showModal();
+  loadTargets();
 };
 $('backup').onclick = () => download(`${exam().name}.json`, JSON.stringify({ version: 1, contextKey, exam: exam() }, null, 2), 'application/json');
 $('csv').onclick = () => download(`${exam().name}-${classLabel()}.csv`, csvExport(exam(), students.map(s => ({ ...s, name: studentLabel(s) }))), 'text/csv;charset=utf-8');

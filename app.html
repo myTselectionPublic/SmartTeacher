@@ -21,8 +21,8 @@
     <main>
       <div class="exam-toolbar">
         <select id="exam-select" aria-label="Examen" disabled></select>
-        <button id="new-exam" disabled>+ Nieuwe evaluaties</button>
         <button id="edit-exam" disabled>Vragen instellen</button>
+        <button id="new-exam" disabled>+ Nieuwe evaluaties</button>
         <button id="delete-exam" class="remove" disabled>Evaluatie verwijderen</button>
         <div class="spacer"></div>
         <button id="export" aria-haspopup="dialog" aria-controls="export-dialog" disabled>Exporteren</button>
@@ -193,7 +193,7 @@
     </button>
     <button id="import-file" class="export-option">
       <strong>Examenopbouw of back-up importeren</strong><span>JSON</span>
-      <small>Kies een SmartTeacher-bestand. Scores worden alleen hersteld voor dezelfde groep, hetzelfde vak en dezelfde rapportperiode.</small>
+      <small>Neem vragen en vakcommentaar over uit een andere klas of een ander rapport. Scores worden alleen hersteld uit een back-up van dezelfde groep, hetzelfde vak en dezelfde rapportperiode.</small>
     </button>
     <input id="import" type="file" accept=".json,application/json" hidden>
   </dialog>
@@ -204,9 +204,13 @@
         <button aria-label="Sluiten" autofocus>✕</button>
       </div>
       <p id="export-name"></p>
+      <button id="copy-setup" type="button" class="export-option" aria-haspopup="dialog" aria-controls="copy-dialog" hidden>
+        <strong>Kopiëren naar een andere groep of een ander rapport</strong><span>SmartTeacher</span>
+        <small>Maak rechtstreeks een nieuw examen met dezelfde vragen en vakcommentaarsjablonen, zonder leerlingkoppelingen of scores.</small>
+      </button>
       <button id="backup-setup" class="export-option">
         <strong>Examenopbouw en vakcommentaar</strong><span>JSON</span>
-        <small>Hergebruik alle vragen, onderdelen, categorieën, datums, maxima en commentaarsjablonen in een andere groep. De standaardtekst gaat mee, scores blijven achter.</small>
+        <small>Download alle vragen, onderdelen, categorieën, datums, maxima en vakcommentaar voor import in een andere klas of een ander rapport. De standaardtekst gaat mee, scores blijven achter.</small>
       </button>
       <button id="backup" class="export-option">
         <strong>Volledige back-up</strong><span>JSON</span>
@@ -225,6 +229,18 @@
         <small>Open in Excel om namen, vraagscores, aftrek bij fouten, onderdeel- en categoriescores, totalen en voortgang te bekijken. <b id="export-scope"></b></small>
       </button>
     </form>
+  </dialog>
+  <dialog id="copy-dialog" aria-labelledby="copy-title">
+    <h2 id="copy-title">Examenopbouw en vakcommentaar kopiëren</h2>
+    <p id="copy-source"></p>
+    <label>Richting / groep en vak<select id="copy-course"></select></label>
+    <label>Rapport / periode<select id="copy-report"></select></label>
+    <p>Alle klassen in de groep delen het examen. Alleen de opbouw en opgeslagen vakcommentaarsjablonen worden lokaal gekopieerd. Bestaande examens en scores blijven behouden.</p>
+    <p id="copy-status" role="status"></p>
+    <div class="dialog-actions">
+      <button id="copy-cancel">Annuleren</button>
+      <button id="copy-confirm" class="primary" disabled>Kopiëren</button>
+    </div>
   </dialog>
   <dialog id="editor"><form id="exam-form">
     <div class="editor-header">

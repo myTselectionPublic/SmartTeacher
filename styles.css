@@ -189,7 +189,9 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 #comment-status{font-size:13px;color:var(--accent);margin-bottom:0}
 #exam-select{width:auto;min-width:150px;max-width:min(100%,320px);font-size:14px;text-overflow:ellipsis}
 @media(max-width:720px){#exam-select{width:100%;max-width:100%}}
-#export-dialog,#import-dialog,#publish-dialog{max-width:560px;padding:clamp(16px,4vw,28px)}
+#export-dialog,#import-dialog,#publish-dialog,#copy-dialog{max-width:560px;padding:clamp(16px,4vw,28px)}
+#copy-dialog label{display:block;margin:16px 0}
+#copy-dialog p{overflow-wrap:anywhere;line-height:1.5}
 :is(#export-dialog,#import-dialog,#publish-dialog) .dialog-heading{margin:0}
 #export-name{margin:4px 0 20px;color:#51606f;overflow-wrap:anywhere}
 .export-option{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;width:100%;margin-top:10px;padding:14px;text-align:left}

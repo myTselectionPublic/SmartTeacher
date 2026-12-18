@@ -242,6 +242,7 @@ try {
   assert.ok(JSON.parse(backup).exam.categories.includes('Vertaling A'));
   assert.equal(JSON.parse(backup).exam.name, 'Examen Latijn · december');
   assert.equal(await page.$eval('#new-exam', el => el.textContent), '+ Nieuwe evaluaties');
+  assert.ok(await page.$('#exam-select + #edit-exam + #new-exam'));
   assert.equal(await page.$eval('#delete-exam', el => el.textContent), 'Evaluatie verwijderen');
   assert.equal(await page.$eval('#exam-select', el => el.getAttribute('aria-label')), 'Examen');
   await page.click('#open-import');
@@ -733,7 +734,7 @@ try {
       if (method === 'getSessionUser') result = 42;
       else if (method === 'getNavigation') result = { currentWorkyear: 'test-year', navigation: [{ raw: 'Vijfde jaar', children: [{ raw: 'Latijn', children: ['A', 'B'].map((cls, i) => ({ raw: cls, crum: { path: `Vijfde jaar&#187;Latijn&#187;${cls}` }, data: [{ coursename: 'Latijn', data: { classID: String(i + 1), groupID: '2', modelID: '3', courseID: '4', ownerID: String(i + 10) } }] })).reverse() }] }] };
       else if (method === 'init') {
-        if (params[3].join(',') !== '3,2' || params[0][0] !== '4') throw new Error('Wrong init arguments');
+        if (!['3,2', '3,8'].includes(params[3].join(',')) || params[0][0] !== '4') throw new Error('Wrong init arguments');
         result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1', open: 1 }] };
       } else if (method === 'getReportsResults') {
         result = { length: 255, cells: [{ r: 'pupil_1_1', p: [1, 6], v: 'Eerdere tekst' }, { r: 'pupil_2_2', p: [1, 6], v: '' }] };
@@ -752,6 +753,13 @@ try {
         ] } };
         if (window.oldBridge) delete result.details;
       } else throw new Error('Unexpected RPC');
+      if (method === 'getNavigation') result.navigation.push({ raw: 'Vijfde jaar', children: [{ raw: 'Andere groep', children: [{
+        raw: 'C', data: [{ coursename: 'Latijn', data: { classID: '3', groupID: '8', modelID: '3', courseID: '4', ownerID: '12' } }]
+      }] }] });
+      if (method === 'init' && params[3][1] === '8') {
+        result.left_0 = { stream: [{ r: 'pupil_3_3', v: 'Student C' }] };
+        result.reports = [{ id: '9', name: 'Ander rapport' }];
+      }
       return { ok: true, result, origin: 'https://test.smartschool.be' };
     } }, storage: { local: { get: async key => ({ [key]: structuredClone(saved[key]) }), set: async obj => {
       Object.assign(saved, structuredClone(obj));
@@ -968,6 +976,38 @@ try {
     await connected.click('#comment-close');
     await connected.click('[data-student="pupil_1_1"]');
   }
+  const copySetup = async (target, report) => {
+    await connected.click('#export');
+    await connected.click('#copy-setup');
+    assert.equal(await connected.$('#copy-report option[value="period:5"]'), null);
+    if (target) await connected.select('#copy-course', target);
+    await connected.waitForSelector(`#copy-report option[value="${report}"]`, { timeout: 3000 });
+    await connected.select('#copy-report', report);
+    await connected.click('#copy-confirm');
+    await connected.waitForSelector('#copy-dialog:not([open])', { timeout: 3000 });
+  };
+  await copySetup(null, 'report:6');
+  await copySetup('3:8:4', 'report:9');
+  await copySetup('3:8:4', 'report:9');
+  assert.equal(await connected.$eval('#report', el => el.value), 'period:5');
+  const savedCopies = await connected.evaluate(() => JSON.parse(localStorage.getItem('mock-group-storage')));
+  const stores = suffix => Object.entries(savedCopies).find(([key]) => key.endsWith(suffix))[1];
+  const sourceExam = stores('|3|2|all|4|period:5').exams.at(-1);
+  assert.ok(Object.keys(sourceExam.scores).length);
+  const other = stores('|3|8|all|4|report:9').exams;
+  assert.equal(other.length, 2);
+  assert.notEqual(other[0].name, other[1].name);
+  for (const copy of [stores('|3|2|all|4|report:6').exams.at(-1), ...other]) {
+    assert.notEqual(copy.id, sourceExam.id);
+    assert.deepEqual(copy.sections, sourceExam.sections);
+    assert.deepEqual(copy.comments, sourceExam.comments);
+    assert.deepEqual(copy.scores, {});
+  }
+  await connected.select('#direction', '3:8');
+  await connected.waitForSelector('#report:not(:disabled) option[value="report:9"]');
+  await connected.select('#report', 'report:9');
+  await connected.waitForSelector('.question.active', { timeout: 3000 });
+  assert.equal(await connected.$eval('#total', el => el.textContent), '0 / 42');
   assert.deepEqual(errors, []);
   console.log('Browser checks passed: exact shortcuts, auto advance, zero, undo, focus protection, per-pupil scores, persistence, maximum validation, keyboard clearing, CSV export, backup restoration, cross-context template import, responsive layout, session-backed RPC, class filtering and class/report isolation.');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

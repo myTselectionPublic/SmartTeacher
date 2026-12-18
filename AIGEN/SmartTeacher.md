@@ -20,6 +20,8 @@ Give a coding model this entire Markdown file and the following prompt. A clean 
 
 ### Exams and the editor
 
+- In app.html place **Vragen instellen** immediately after the exam dropdown, followed by **+ Nieuwe evaluaties**. Verify this order in tests/browser.mjs with the adjacent sibling selector `#exam-select + #edit-exam + #new-exam`. Preserve the existing actions and disabled states.
+
 - In app.html keep the exam selector accessible via aria-label="Examen" without a visible label. The toolbar button **Importeren** opens a modal styled in styles.css like Exporteren. Offer **Evaluaties laden uit Smartschool** with group, subject and selected report, plus **Examenopbouw of back-up importeren** for JSON. Hide the Smartschool choice in demo mode. Keep the dialog open on file picker cancellation, close on file selection, Smartschool action, Escape or close button. Enable importing even before the first local exam exists. Keep the Smartschool action out of the class heading. Serialize loads with the existing busy state.
 - On an explicit click, fetch the selected subject and period's evaluation headings and available pupil scores. Create, select and persist a separate local exam named for the subject and report, with a suffix on name collisions. Show Klasoverzicht after a successful Smartschool import. Each eligible evaluation becomes one **Fouten tellen** section with its title, abbreviation, date and maximum. Use fresh local IDs, empty questions, no categories, useCategories false and completed deduction records for available scores. For example, 7,25/10 produces one editable deduction of 2,75. Leave missing results ungraded. Show the imported score count. Existing exams and marks survive repeated loads. Empty results, ambiguous periods, invalid data and failed requests leave the local selection and exams unchanged and show feedback.
 
@@ -87,10 +89,11 @@ The user explicitly chose **category maxima separately within each onderdeel** a
 
 ### Exporteren and Importeren
 
-Use one **Exporteren** toolbar button next to **Importeren**. Disable export while loading or without an exam. Show a modal with the exam name and five choices in this order. Each option shows a title, format and short Dutch explanation. Show the selected class scope for all result files and the subcategory setting for Excel. Choosing an option downloads one file and closes the modal. Close or Escape cancels. Suppress scoring keys while the dialog is open.
+Use one **Exporteren** toolbar button next to **Importeren**. Disable export while loading or without an exam. Show a modal with the exam name and a local transfer option outside demo mode followed by five file choices in this order. Each option shows a title, format and short Dutch explanation. Show the selected class scope for all result files and the subcategory setting for Excel. Choosing a file option downloads one file and closes the modal. Close or Escape cancels. Suppress scoring keys while the dialog is open.
 
 | Choice | Format and suggested filename | Contents |
 | --- | --- | --- |
+| Kopiëren naar een andere groep of een ander rapport | SmartTeacher | Local setup and comment copy to a different group, course or report |
 | Examenopbouw en vakcommentaar | JSON · `<exam>-examenopbouw.json` | Reusable definition with templates and default, no student identifiers, scores or context key |
 | Volledige back-up | JSON · `<exam>.json` | Definition, comment templates, original context key and scores of **all classes in the group**, even under a single-class filter |
 | Klasoverzicht in Excel | XLSX · `<exam>-<scope>-klasoverzicht.xlsx` | Current class selection and **Subcategorieën tonen** setting, including statistics. Disable when the roster is empty |
@@ -116,7 +119,7 @@ Use dependency-free HTML, CSS and JavaScript ES modules. Target Chrome Manifest 
 | core.js | Pure parsing, validation, ordered scoring items, deductions, score calculations, statistics and CSV |
 | comments.js | Template editor, placeholder insertion, report comment review and submission, clipboard and Dutch speech reader |
 | excel.js | Generate both the comment workbook and Klasoverzicht XLSX in the browser from the same data as the on-screen table |
-| README.md, privacy.html, LICENSE | Dutch installation, backup/migration instructions, offline privacy policy and existing MIT license |
+| README.md, privacy.html, LICENSE | Detailed Dutch user guide with main use cases, practical scenarios and complete feature descriptions; offline privacy policy and existing MIT license |
 | package.ps1, package.json | Explicit 18-file ZIP allowlist with verification/hash; ES module, unit test, store:assets and release:verify commands |
 | icons/icon-16.png, icons/icon-32.png, icons/icon-48.png, icons/icon-128.png | Packaged original icons; 128px icon has 96px artwork with 16px transparent padding |
 | tools/store-assets.mjs | Developer-only Puppeteer tool to render artwork and capture completed fictional demo screenshots in a new browser profile; blocks external requests |
@@ -208,6 +211,8 @@ A valid standalone import example follows. In this question-based example sectio
 ```
 
 Validate version 1, 5 MiB limit, names, unique IDs, real calendar dates, membership of nonempty category assignments, at least one question or deduction section, finite positive question maxima and valid existing scores. Converted maxima are positive multiples of 0.5 and only apply to nonempty sets. Import as a separate exam with a fresh ID. Retain scores only for the same context or its recognized legacy class keys. Append “ (import)” to the name. For a full backup from a different context, including a legacy template with null contextKey, clear scores and warn the teacher.
+
+For direct copying in app.js, reuse the same examSetup allowlist as JSON. Show group, class names and course from navigation. Reuse the current report list or read init once per target owner and merge distinct period and report options. Require explicit selection and exclude the exact source context. Classes in the same group already share an exam. Keep the source open. Validate an independent copy with a fresh exam ID and retain all internal field references. Use the same readReportStore and legacy migration as normal loading. Append the new exam to the destination in local extension storage, suffix duplicate names, select the copy there and preserve existing results. No publishing, extra permission, migration, new file or build change.
 
 For a definition-only export, serialize `{version: 1, setupOnly: true, exam: setup}` without contextKey. Build setup from an explicit allowlist of id, name, categories, sections, optional comments with templates, defaultId and empty choices, and empty scores `{}`. Copy only id, name, abbreviation, date, mode, useCategories, maxScore, categoryMaxima and questions per section. Copy only id, max and category per question. For foreign contexts clear both scores and comment choices but retain templates and defaultId. If setupOnly is true always discard incoming scores and choices, even with a matching key. Show a normal success toast explaining that the setup was imported without results.
 
@@ -328,6 +333,8 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 
 ### Verification checklist for the rebuilding model
 
+- In tests/browser.mjs copy a scored exam with two comment templates to another report and to a different group and report. Check repeated copies, source preservation, fresh exam IDs, matching sections and comments, empty scores and opening the destination. Verify the portable JSON path separately.
+
 - Check boxPlotStats in tests/core.test.js with zero, incomplete, singleton and outlier results. In tests/browser.mjs verify section and total plots, class filtering, points and percentages, expandable scores and narrow layouts.
 
 - In tests/browser.mjs switch between Tabel and Grafiek, verify Alle with categories shown and hidden, including a partial 1/10 section and 1/42 total displayed as 10%* and 2,4%*, switch points to percentages and back, check partial and missing results and category maxima, compare completed statistics against the table, verify section and category filtering, class grouping and accurate bar widths at 1440, 760 and 480px.
@@ -378,7 +385,17 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 
 - Check red score boundaries, sticky overview, comment placeholder validity after edits, template transfer without scores, and the comment workbook's three statuses. Test Dutch speech formatting and paused navigation with simulated speech. Verify that remote-only, empty and non-Dutch-only voice lists never invoke speak, and that a local nl-BE voice wins over both a local nl-NL and a remote nl-BE voice.
 
+### README coverage and verification
+
+Maintain README.md as the Dutch user-facing guide, with navigation links, main-use-case table and step-by-step scenarios for grading parallel classes with mixed scoring modes, analysing imported Smartschool results, and preparing personalized report comments. Describe connection states and demo isolation; context/class/search scope; multiple exams and draft editing; categories and AZERTY quick setup; both scoring modes, numeric previews, confirmation, undo and navigation; conversion examples; table/chart/boxplot statistics; named templates, placeholders, copying and local-only Dutch speech; all five export options and version-1 JSON import limits/context rules; both confirmed Smartschool write routes and partial-failure handling; storage, deletion, updates and troubleshooting. Preserve installation and development commands. Clearly explain that evaluation creation stays unpublished, existing evaluations are not filled, evaluation scores follow the class filter, and the publication shortcut for comments targets the whole group with valid replacements preselected. A complete backup covers the selected exam across all group classes, not every saved exam.
+
+For documentation-only changes, inspect the current sources, manifest, tests, new/untracked files and package.ps1 before claiming coverage. Check UI labels and documented limits against app.html/app.js, calculations against core.js, and comments/exports against comments.js/excel.js. Run npm test and check README navigation anchors. Confirm the README's explicit 18-file ZIP list matches package.ps1, with AIGEN and AGENTS.md excluded. When packaging, require release:verify to pass against current source bytes. No runtime, manifest version, storage format or migration change is needed for this guide expansion; existing historical validation records remain historical.
+
 ## 4. Original user inputs by chat
+
+### Expand user documentation
+
+add readme with main use cases and usage scenario and detailed description of all functionalities
 
 The following archive preserves the project requests, including earlier wording and follow-up corrections. Formatting and attachment metadata are normalized. The source HAR was named `export_smartschool_puntenboek.har`. The documentation requests are included for provenance.
 
@@ -557,6 +574,10 @@ The following archive preserves the project requests, including earlier wording 
 73. in the dropdown of the graph "score", add option "Alle" to show all section and total in single graph
 
 74. add option to also show all results in bloxplot per section
+
+75. switch the buttons "+ Nieuwe evaluaties" and "Vragen instellen" from location to make the "Vragen instellend" appear next to the dropdown
+
+76. it should be possible to export an exam layout with questions setup and comments in between classes and reports
 
 ### Prepare Chrome Web Store submission
 
