@@ -1,6 +1,7 @@
 import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, examFromEvaluations, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
+import { boxPlotStats } from './core.js';
 import { evaluationPlan, sendEvaluations } from './core.js';
 import { classWorkbook, commentWorkbook } from './excel.js';
 const $ = id => document.getElementById(id);
@@ -302,16 +303,26 @@ const publishGroupComments = initComments({ exam, persist,
   }
 });
 $('show-categories').onchange = renderClassOverview;
-let chartView = false;
-function switchClassView(chart) {
-  chartView = chart;
-  $('view-chart').setAttribute('aria-pressed', String(chart));
-  $('view-table').setAttribute('aria-pressed', String(!chart));
+let classView = 'table';
+const views = ['table', 'chart', 'boxplot'];
+for (const view of views) {
+  $('view-' + view).onclick = () => {
+    classView = view;
+    for (const id of views) $('view-' + id).setAttribute('aria-pressed', String(id === view));
+    renderClassOverview();
+  };
+}
+$('chart-metric').onchange = renderClassOverview;
+let chartPercent = false;
+function switchChartUnit(percent) {
+  chartPercent = percent;
+  $('chart-points').setAttribute('aria-pressed', String(!percent));
+  $('chart-percent').setAttribute('aria-pressed', String(percent));
   renderClassOverview();
 }
-$('view-table').onclick = () => switchClassView(false);
-$('view-chart').onclick = () => switchClassView(true);
-$('chart-metric').onchange = renderClassOverview;
+$('chart-points').onclick = () => switchChartUnit(false);
+$('chart-percent').onclick = () => switchChartUnit(true);
+const percentFormat = new Intl.NumberFormat('nl-BE', { maximumFractionDigits: 1 });
 function classOverviewData() {
   const e = exam();
   const detailed = $('show-categories').checked;
@@ -340,46 +351,88 @@ function classOverviewData() {
 function cell(t) {
   return !t.answered && !t.pending ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
 }
+function renderBoxPlots(metrics, rows) {
+  $('chart-bars').innerHTML = metrics.map(({ index, label, key }) => {
+    const plot = boxPlotStats(rows.map(row => row.scores[index]));
+    const max = rows[0].scores[index].max;
+    const format = value => chartPercent ? percentFormat.format(100 * value / max) + '%' : fmt(value);
+    const pos = value => 100 * value / max;
+    const heading = `<header><strong>${escape(label)}</strong><span>${plot?.values.length ?? 0} / ${rows.length} nagekeken</span></header>`;
+    if (!plot || !max) return `<section class="boxplot">${heading}Geen volledige scores</section>`;
+    const { values, low, q1, median, q3, high } = plot;
+    const span = (name, from, to) => `<i class="${name}" style="left:${pos(from)}%;width:${pos(to) - pos(from)}%"></i>`;
+    const counts = new Map();
+    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+    const dots = [...counts].map(([value, n]) => `<i class="plot-dot${value < low || value > high ? ' outlier' : ''}"
+      style="left:${pos(value)}%" title="${format(value)} · ${n}×"></i>`).join('');
+    return `<section class="boxplot${key === 'total' ? ' chart-total' : ''}">${heading}
+      <div class="plot-scale" aria-hidden="true">${[0, .25, .5, .75, 1].map(f => `<span>${format(max * f)}</span>`).join('')}</div>
+      <div class="plot-track" aria-hidden="true">${span('whiskers', low, high)}${span('quartiles', q1, q3)}
+        <i class="plot-median" style="left:${pos(median)}%"></i>${dots}</div>
+      <div class="plot-summary"><span>Min. ${format(values[0])}</span><span>Q1 ${format(q1)}</span>
+        <strong>Mediaan ${format(median)}</strong><span>Q3 ${format(q3)}</span><span>Max. ${format(values.at(-1))}</span></div>
+      <details><summary>Alle scores (${values.length})</summary>${values.map(format).join(' · ')}</details>
+    </section>`;
+  }).join('');
+}
 function renderClassChart({ groups, columns, rows, classes, stats, grouped }) {
   const metric = $('chart-metric');
-  const choices = [{ key: 'total', label: 'Totaal', index: columns.length - 1 }];
+  const total = { key: 'total', label: 'Totaal', index: columns.length - 1 };
+  const choices = [total, { key: 'all', label: 'Alle', index: total.index }];
+  const sections = [];
   let start = 0;
   for (const { section, label, categories } of groups) {
-    choices.push({ key: JSON.stringify([section.id]), label, index: start + categories.length });
+    const sectionMetric = { key: JSON.stringify([section.id]), label, index: start + categories.length };
+    sections.push(sectionMetric);
+    choices.push(sectionMetric);
     categories.forEach((name, i) => choices.push({
       key: JSON.stringify([section.id, name]), label: label + ' › ' + name, index: start + i
     }));
     start += categories.length + 1;
   }
+  if (classView === 'boxplot') return renderBoxPlots([...sections, total], rows);
   const selected = choices.find(c => c.key === metric.value) ?? choices[0];
   metric.replaceChildren(...choices.map(c => new Option(c.label, c.key)));
   metric.value = selected.key;
-  const i = selected.index, stat = stats[i], max = rows[0].scores[i].max;
-  const ratio = value => stat.count ? fmt(value) + ' / ' + fmt(max) : '—';
-  $('chart-stats').innerHTML = `
-    <span>Gemiddelde<strong>${ratio(stat.average)}</strong></span>
-    <span>Mediaan<strong>${ratio(stat.median)}</strong></span>
-    <span>Volledig nagekeken<strong>${stat.count} / ${rows.length}</strong></span>`;
-  const bar = row => {
-    const t = row.scores[i], score = cell(t);
-    const width = max > 0 ? Math.max(0, Math.min(100, 100 * t.scored / max)) : 0;
-    return `<div class="chart-row${belowHalf(t) ? ' below-half' : ''}">
-      <span>${escape(row.student.name)}</span>
-      <div class="chart-track" aria-hidden="true"><div style="width:${width}%"></div></div>
-      <strong>${score === '—' ? score : score + ' / ' + fmt(max)}</strong></div>`;
+  const all = selected.key === 'all';
+  const stat = stats[selected.index], maximum = rows[0].scores[selected.index].max;
+  const ratio = (value, max, partial = false) => {
+    if (value == null || (chartPercent && !max)) return '—';
+    const mark = partial ? '*' : '';
+    return chartPercent ? percentFormat.format(100 * value / max) + '%' + mark : fmt(value) + mark + ' / ' + fmt(max);
   };
+  $('chart-stats').innerHTML = `
+    <span>Gemiddelde${all ? ' (totaal)' : ''}<strong>${ratio(stat.average, maximum)}</strong></span>
+    <span>Mediaan${all ? ' (totaal)' : ''}<strong>${ratio(stat.median, maximum)}</strong></span>
+    <span>Volledig nagekeken<strong>${stat.count} / ${rows.length}</strong></span>`;
+  const bar = (row, metric) => {
+    const t = row.scores[metric.index], max = t.max;
+    const score = t.answered || t.pending ? ratio(t.scored, max, t.answered < t.count) : '—';
+    const width = max > 0 ? Math.max(0, Math.min(100, 100 * t.scored / max)) : 0;
+    return `<div class="chart-row${belowHalf(t) ? ' below-half' : ''}${all && metric === total ? ' chart-total' : ''}">
+      <span>${escape(all ? metric.label : row.student.name)}</span>
+      <div class="chart-track" aria-hidden="true"><div style="width:${width}%"></div></div>
+      <strong>${score}</strong></div>`;
+  };
+  const pupilBars = row => all
+    ? `<section class="chart-pupil"><h4>${escape(row.student.name)}</h4>${sections.map(section => bar(row, section)).join('')}${bar(row, total)}</section>`
+    : bar(row, selected);
   $('chart-bars').innerHTML = `<div class="chart-row chart-axis" aria-hidden="true">
-    <span>Leerling</span><div><span>0%</span><span>50%</span><span>100%</span></div><span>Score</span></div>` +
+    <span>${all ? 'Onderdeel' : 'Leerling'}</span><div><span>0%</span><span>50%</span><span>100%</span></div><span>Score</span></div>` +
     [...classes.values()].map(group => (grouped ? `<h3>${escape(group[0].student.className)}</h3>` : '') +
-      group.map(bar).join('')).join('');
+      group.map(pupilBars).join('')).join('');
 }
 function renderClassOverview() {
   const data = classOverviewData();
   const { detailed, groups, columns, rows, classes, stats, context, grouped } = data;
   $('class-context').textContent = context;
-  classContainer.hidden = chartView;
-  $('class-chart').hidden = !chartView;
-  if (chartView) return renderClassChart(data);
+  const boxplot = classView === 'boxplot';
+  classContainer.hidden = classView !== 'table';
+  $('class-chart').hidden = classView === 'table';
+  $('boxplot-title').hidden = $('boxplot-legend').hidden = !boxplot;
+  $('chart-metric').closest('label').hidden = $('chart-stats').hidden = boxplot;
+  $('show-categories').closest('label').hidden = $('class-legend').hidden = boxplot;
+  if (classView !== 'table') return renderClassChart(data);
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
     `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
   $('class-results').innerHTML = `
@@ -541,8 +594,9 @@ function render() {
   $('scoring').hidden = viewingClass || !e || !student;
   $('class-overview').hidden = !overview;
   $('comments').hidden = $('class-controls').hidden = $('class-legend').hidden = !e;
-  classContainer.hidden = !e || chartView;
-  $('class-chart').hidden = !e || !chartView;
+  classContainer.hidden = !e || classView !== 'table';
+  $('class-chart').hidden = !e || classView === 'table';
+  $('boxplot-legend').hidden = !e || classView !== 'boxplot';
   if (overview && !e) $('class-context').textContent = `${classLabel()} · ${selectedReport().name} · Kies Importeren om evaluaties en scores te laden.`;
   $('show-class').setAttribute('aria-current', viewingClass ? 'page' : 'false');
   if (!e || !student) return;

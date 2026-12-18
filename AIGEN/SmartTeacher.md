@@ -72,7 +72,9 @@ The user explicitly chose **category maxima separately within each onderdeel** a
 4. Show current pupil progress, section and category subtotals and the exam total. Mark partial totals provisional. Group the **Per categorie** breakdown by section. Keep identically named categories in separate sections distinct.
 5. **Klasoverzicht** is a separate workspace view linked above the roster. Selecting a pupil returns to scoring. Use one vertical scroll area and horizontal access for wide tables. Show pupils grouped by class, section scores and maxima, total and a toggle for per-section category columns. Distinguish blank, partial and completed cells. Show **Gemiddelde**, **Mediaan** and completed counts per column for the selected population. Include only completed results for that column, including zero. For an even count average the two middle values. Use a dash when no completed values exist.
 
-   In app.html add a **Tabel / Grafiek** button group with icons and aria-pressed state. Default to the table and keep the view in memory during the session. Hide both views and controls without an exam. In app.js use classOverviewData for both views. The graph starts with Totaal and allows choosing a section or visible subcategory. Identify metrics by section ID and optional category, falling back to total if hidden. Show the same filtered classes and order, exact marks with maxima, partial asterisks, missing dashes, average, median and completed count. In styles.css use horizontal percentage bars with a 50% marker and below-half red. Stack bars below names in narrow containers. Keep Excel tabular and preserve existing scoring, storage, files, permissions and build commands.
+   In app.html add a **Tabel / Grafiek / Boxplot** button group with icons and aria-pressed state. Default to the table and keep the view in memory during the session. Hide both views and controls without an exam. In app.js use classOverviewData for both views. The graph starts with Totaal and allows choosing Alle, a section or a visible subcategory. Alle groups compact horizontal bars under each pupil name, one per section in exam order followed by a highlighted total. Exclude subcategory bars in Alle regardless of the category toggle. Use each bar’s own maximum for percentage, width and below-half checks. Label the summary statistics as totals. Identify metrics by section ID and optional category, falling back to total if hidden. Show the same filtered classes and order, partial asterisks, missing dashes, average, median and completed count. In Grafiek offer a **Punten / Percentage** switch with aria-pressed state. Default to exact points with maxima. Keep the chosen unit in memory across metric changes. In percentage mode divide each pupil score, mean and median by the selected metric maximum and multiply by 100. Show at most one decimal using nl-BE, e.g. 1/42 becomes 2,4%. Preserve the completion count, bar widths, raw threshold colors, table and exports. In styles.css use horizontal percentage bars with a 50% marker and below-half red. Stack bars below names in narrow containers. Keep Excel tabular and preserve existing scoring, storage, files, permissions and build commands.
+
+   Boxplot uses one horizontal distribution per section in exam order and one for the overall total. Pool only the selected classes, excluding subcategories. Share the Punten / Percentage switch and use each section's own maximum. In core.js reuse the classStats completion filter, including zero and excluding provisional or missing results. For sorted values use linear interpolation at (n - 1) times each quartile fraction. Extend whiskers to observed scores within 1.5 interquartile ranges of Q1 and Q3. Mark outliers orange, the box blue and the median dark. Show completion counts, minimum, Q1, median, Q3, maximum and expandable Alle scores including duplicates. Show a clear empty state and support one or identical results. No new dependencies, storage or migration.
 
 ### Feedback and speech
 
@@ -326,7 +328,9 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 
 ### Verification checklist for the rebuilding model
 
-- In tests/browser.mjs switch between Tabel and Grafiek, check partial and missing results, compare completed statistics against the table, verify section and category filtering, class grouping and accurate bar widths at 1440, 760 and 480px.
+- Check boxPlotStats in tests/core.test.js with zero, incomplete, singleton and outlier results. In tests/browser.mjs verify section and total plots, class filtering, points and percentages, expandable scores and narrow layouts.
+
+- In tests/browser.mjs switch between Tabel and Grafiek, verify Alle with categories shown and hidden, including a partial 1/10 section and 1/42 total displayed as 10%* and 2,4%*, switch points to percentages and back, check partial and missing results and category maxima, compare completed statistics against the table, verify section and category filtering, class grouping and accurate bar widths at 1440, 760 and 480px.
 
 - In tests/browser.mjs select one class and create two saved templates. Verify no early writes, both classes preselected, replacement count, personalized scores from the default, and unchanged class selection. No new files, storage migration or packaging changes.
 
@@ -547,6 +551,12 @@ The following archive preserves the project requests, including earlier wording 
 70. in the popup "publiceer naar smartschool" when publishing vakcomments, it should publish them for all studends based on the standard vakcomment defined
 
 71. in Klasoverzicht add button to switch between tabular view and graphical view
+
+72. in the graph view allow to switch to view scores as percentage instead of actual values
+
+73. in the dropdown of the graph "score", add option "Alle" to show all section and total in single graph
+
+74. add option to also show all results in bloxplot per section
 
 ### Prepare Chrome Web Store submission
 

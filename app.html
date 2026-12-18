@@ -50,17 +50,26 @@
               <button id="view-chart" class="with-icon" aria-pressed="false" aria-controls="class-chart">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v18h17M8 6h12M8 11h7M8 16h10"/></svg>Grafiek
               </button>
+              <button id="view-boxplot" class="with-icon" aria-pressed="false" aria-controls="class-chart">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9v6m0-3h5m10 0h5m0-3v6M7 5h10v14H7zM12 5v14"/></svg>Boxplot
+              </button>
             </div>
           </div>
         </div>
         <div class="class-scroll" tabindex="0"><table id="class-results" aria-labelledby="class-title"></table></div>
-        <section id="class-chart" aria-label="Scores per leerling" hidden>
+        <section id="class-chart" aria-label="Klasresultaten" hidden>
           <div class="chart-heading">
+            <strong id="boxplot-title" hidden>Scoreverdeling per onderdeel</strong>
             <label>Score<select id="chart-metric" aria-controls="chart-bars"></select></label>
+            <div class="view-switch" role="group" aria-label="Scoreweergave">
+              <button id="chart-points" aria-pressed="true" aria-controls="chart-bars chart-stats">Punten</button>
+              <button id="chart-percent" aria-pressed="false" aria-controls="chart-bars chart-stats">Percentage</button>
+            </div>
             <div id="chart-stats"></div>
           </div>
           <div id="chart-bars"></div>
         </section>
+        <p class="muted" id="boxplot-legend" hidden>Alleen volledig nagekeken scores tellen mee. De blauwe rechthoek toont de middelste 50%, de donkere lijn de mediaan. De lijnen lopen tot de uiterste scores zonder uitschieters. Oranje stippen zijn uitschieters.</p>
         <p class="muted" id="class-legend">— Geen score ingevoerd · * Voorlopige score. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee.</p>
       </section>
       <div id="empty" class="empty"><span class="empty-icon">Σ</span><h1>Meer aandacht voor het nakijken.</h1><p>Kies je richting, klas, vak en rapport.<br>Stel je vragen in en tel punten met één toetsaanslag.</p><button id="demo">Probeer met voorbeeldgegevens</button></div>

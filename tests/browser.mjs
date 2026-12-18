@@ -470,6 +470,13 @@ try {
   assert.ok(await scaled.$('.class-scroll[hidden]'));
   assert.equal(await scaled.$eval('#chart-bars .below-half strong', el => el.textContent), '1* / 42');
   assert.equal(await scaled.$eval('#chart-stats strong', el => el.textContent), '—');
+  await scaled.click('#view-boxplot');
+  assert.equal(await scaled.$$eval('.boxplot', els => els.length), 4);
+  assert.equal(await scaled.$('.plot-track'), null);
+  await scaled.click('#view-chart');
+  await scaled.click('#chart-percent');
+  assert.equal(await scaled.$eval('#chart-bars .below-half strong', el => el.textContent), '2,4%*');
+  assert.equal(await scaled.$eval('#chart-stats strong', el => el.textContent), '—');
   for (const width of [1440, 760, 480]) {
     await scaled.setViewport({ width, height: 700 });
     assert.ok(await scaled.$eval('#class-chart', chart => {
@@ -479,11 +486,21 @@ try {
     }), `Chart fits and shows the right score proportion at ${width}px`);
   }
   await scaled.setViewport({ width: 1024, height: 650 });
-  await scaled.select('#chart-metric', await scaled.$eval('#chart-metric option:nth-child(3)', el => el.value));
+  await scaled.select('#chart-metric', 'all');
+  const firstPupilBars = () => scaled.$$eval('.chart-pupil:first-of-type .chart-row', bars =>
+    bars.map(bar => [bar.firstElementChild.textContent, bar.lastElementChild.textContent]));
+  assert.equal(await scaled.$$eval('.chart-pupil', pupils => pupils.length), 5);
+  assert.deepEqual(await firstPupilBars(), [['Taal', '10%*'], ['Lectuur', '—'], ['Cultuur', '—'], ['Totaal', '2,4%*']]);
+  await scaled.select('#chart-metric', await scaled.$eval('#chart-metric option:nth-child(4)', el => el.value));
+  assert.equal(await scaled.$eval('#chart-bars .below-half strong', el => el.textContent), '10%*');
+  await scaled.click('#chart-points');
   assert.equal(await scaled.$eval('#chart-bars .below-half strong', el => el.textContent), '0,5* / 5');
   await scaled.click('#show-categories');
   assert.equal(await scaled.$eval('#chart-metric', el => el.value), 'total');
-  assert.equal(await scaled.$$eval('#chart-metric option', els => els.length), 4);
+  assert.equal(await scaled.$$eval('#chart-metric option', els => els.length), 5);
+  await scaled.select('#chart-metric', 'all');
+  assert.deepEqual(await firstPupilBars(), [['Taal', '1* / 10'], ['Lectuur', '—'], ['Cultuur', '—'], ['Totaal', '1* / 42']]);
+  await scaled.select('#chart-metric', 'total');
   await scaled.click('#show-categories');
   await scaled.click('#view-table');
   assert.deepEqual(await results(), partial);
@@ -658,6 +675,20 @@ try {
   await scaled.click('#view-chart');
   assert.deepEqual(await scaled.$$eval('#chart-stats strong', els => els.map(el => el.textContent)),
     [graded[5].at(-1) + ' / 42', graded[6].at(-1) + ' / 42', graded[7].at(-1)]);
+  await scaled.click('#chart-percent');
+  assert.deepEqual(await scaled.$$eval('#chart-stats strong', els => els.map(el => el.textContent)), ['2,4%', '2,4%', '1 / 5']);
+  await scaled.click('#view-boxplot');
+  assert.deepEqual(await scaled.$$eval('.boxplot header strong', els => els.map(el => el.textContent)), ['Taal', 'Lectuur', 'Cultuur', 'Totaal']);
+  assert.equal(await scaled.$eval('.boxplot .plot-summary strong', el => el.textContent), 'Mediaan 5%');
+  assert.equal(await scaled.$eval('.boxplot.chart-total .plot-summary strong', el => el.textContent), 'Mediaan 2,4%');
+  await scaled.click('#chart-points');
+  assert.equal(await scaled.$eval('.boxplot .plot-summary strong', el => el.textContent), 'Mediaan 0,5');
+  await scaled.setViewport({ width: 480, height: 700 });
+  await scaled.click('.boxplot summary');
+  assert.match(await scaled.$eval('.boxplot details[open]', el => el.innerText), /0 · 1/);
+  assert.ok(await scaled.$eval('#class-chart', chart => chart.scrollWidth <= chart.clientWidth));
+  await scaled.setViewport({ width: 1024, height: 650 });
+  await scaled.click('#view-chart');
   await scaled.click('#view-table');
   await scaled.click('#show-categories');
   await checkExcel('compact');
@@ -802,7 +833,10 @@ try {
   assert.deepEqual(await connected.$$eval('#chart-bars strong', els => els.map(el => el.textContent)), ['2 / 3']);
   await connected.select('#class', 'all');
   assert.deepEqual(await connected.$$eval('#chart-bars h3', els => els.map(el => el.textContent)), ['A', 'B']);
+  await connected.click('#view-boxplot');
+  assert.equal(await connected.$eval('.boxplot .plot-summary strong', el => el.textContent), 'Mediaan 1,5');
   await connected.select('#class', '2');
+  assert.equal(await connected.$eval('.boxplot .plot-summary strong', el => el.textContent), 'Mediaan 2');
   await connected.click('#view-table');
   await connected.click('#comments');
   for (const name of ['Standaard', 'Alternatief']) {

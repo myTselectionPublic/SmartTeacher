@@ -259,8 +259,25 @@ export function examTotals(exam, studentId) {
     return { ...sum, scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
   }, { scored: 0, max: 0, answered: 0, count: 0 });
 }
+function completedScores(results) {
+  return results.filter(t => t.count > 0 && t.answered === t.count).map(t => t.scored).sort((a, b) => a - b);
+}
+export function boxPlotStats(results) {
+  const values = completedScores(results);
+  if (!values.length) return null;
+  // Inclusive quartiles, interpolated between adjacent sorted scores.
+  const quantile = fraction => {
+    const position = (values.length - 1) * fraction;
+    const left = Math.floor(position);
+    return values[left] + (values[Math.ceil(position)] - values[left]) * (position - left);
+  };
+  const q1 = quantile(0.25), q3 = quantile(0.75), fence = 1.5 * (q3 - q1);
+  const low = values.find(v => v >= q1 - fence);
+  const high = values.findLast(v => v <= q3 + fence);
+  return { values, low, q1, median: quantile(0.5), q3, high };
+}
 export function classStats(results) {
-  const values = results.filter(t => t.count > 0 && t.answered === t.count).map(t => t.scored).sort((a, b) => a - b);
+  const values = completedScores(results);
   const count = values.length;
   if (!count) return { count, average: null, median: null };
   const mid = Math.floor(count / 2);

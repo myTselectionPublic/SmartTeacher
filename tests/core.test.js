@@ -1,7 +1,17 @@
 import { commentFields, previewComment, recordMistakes, removeMistake, scoringItems, examFromEvaluations, evaluationPlan, sendEvaluations } from '../core.js';
 import { test } from 'node:test';
+import { boxPlotStats } from '../core.js';
 import assert from 'node:assert/strict';
 import { KEY_SCORES, navigationOptions, studentsFromInit, reportOptions, newExam, questions, totals, convertedTotals, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from '../core.js';
+
+test('box plots include completed zeros, interpolate quartiles and separate outliers', () => {
+  const score = scored => ({ scored, count: 2, answered: 2 });
+  const partial = { ...score(100), answered: 1 };
+  assert.equal(boxPlotStats([partial]), null);
+  assert.deepEqual(boxPlotStats([score(0)]), { values: [0], low: 0, q1: 0, median: 0, q3: 0, high: 0 });
+  assert.deepEqual(boxPlotStats([10, 2, 1, 0].map(score).concat(partial)),
+    { values: [0, 1, 2, 10], low: 0, q1: 0.75, median: 1.5, q3: 4, high: 2 });
+});
 
 function sampleExam() {
   const exam = newExam();

@@ -84,12 +84,14 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 .class-heading input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 #class-context{margin-top:5px;color:#51606f;font-size:13px}
 #class-controls,.chart-heading,#chart-stats{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.view-switch{display:flex}
+.view-switch{display:flex;flex-wrap:wrap}
+.view-switch button{border-radius:0}
 .view-switch button:first-child{border-radius:7px 0 0 7px}
 .view-switch button:last-child{border-radius:0 7px 7px 0}
 .view-switch [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
 #class-chart{margin-top:20px;border:1px solid var(--border);border-radius:9px;background:white;font-variant-numeric:tabular-nums;container-type:inline-size}
 .chart-heading{padding:18px 20px;justify-content:space-between}
+.chart-heading .view-switch{align-self:flex-end;flex-wrap:wrap}
 .chart-heading label{flex:1 1 200px;min-width:0;max-width:380px}
 #chart-stats{gap:12px 28px;color:#51606f;font-size:12px}
 #chart-stats strong{display:block;color:var(--accent);font-size:18px;margin-top:5px}
@@ -104,6 +106,35 @@ body:has(#class-overview:not([hidden])) footer :is(.keyboard-label,#shortcuts,.f
 .chart-track div{height:14px;background:var(--accent);border-radius:4px}
 .chart-row.below-half strong{color:#bc2537}
 .below-half .chart-track div{background:#bc2537}
+.chart-pupil{padding:12px 0;border-top:1px solid var(--border)}
+.chart-pupil h4{margin:0 20px 6px;font-size:15px}
+.chart-pupil .chart-row{padding-block:5px;border:0}
+.chart-pupil .chart-track div{height:10px}
+.chart-pupil .chart-total{margin-top:4px;padding-block:8px;font-weight:650;background:#f2f8ff}
+.chart-total .chart-track div{height:15px}
+.boxplot{border-top:1px solid var(--border);padding:16px 24px;font-size:13px;color:#51606f}
+.boxplot.chart-total{background:#edf6ff}
+.boxplot header,.plot-summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px}
+.boxplot header strong{font-size:15px;color:#262626}
+.plot-scale{display:grid;grid-template-columns:repeat(4,1fr) 0;margin-top:12px;font-size:12px}
+.plot-scale span{width:max-content;transform:translateX(-50%)}
+.plot-scale span:first-child{transform:none}
+.plot-scale span:last-child{transform:translateX(-100%)}
+.plot-track{position:relative;height:54px;margin:6px 0 10px;background:linear-gradient(to right,#d3dfe9 1px,transparent 1px) 0 0/25% 100%;box-shadow:inset -1px 0 #d3dfe9}
+.plot-track i{position:absolute}
+.whiskers{top:17px;height:2px;background:#446580}
+.whiskers::before,.whiskers::after{content:"";position:absolute;top:-7px;height:16px;border-left:2px solid #446580}
+.whiskers::after{right:0}
+.quartiles{top:5px;height:26px;background:#b9defa;border:2px solid var(--accent);border-radius:3px}
+.plot-median{top:2px;height:32px;width:3px;transform:translateX(-50%);background:#143553}
+.plot-dot{bottom:3px;width:9px;height:9px;transform:translateX(-50%);border-radius:50%;background:var(--accent)}
+.plot-dot.outlier{background:var(--smartschool-orange);border:1px solid #b43b00}
+.plot-summary strong,.boxplot summary{color:var(--accent)}
+.boxplot summary{cursor:pointer;margin-top:10px;width:fit-content}
+@container (max-width:380px){
+  .boxplot{padding:12px}
+  .plot-scale span:nth-child(even){visibility:hidden}
+}
 @container (max-width:540px){
   .chart-row{grid-template-columns:1fr auto;gap:8px;padding:12px}
   .chart-row>div{grid-column:1/-1;grid-row:2}
