@@ -1,5 +1,5 @@
 # SmartTeacher
-Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Smartschool-klassen. Tel punten met Belgische AZERTY-sneltoetsen, bekijk klasstatistieken, maak vakcommentaar en exporteer JSON, CSV of Excel. SmartTeacher is geen officieel Smartschool-product.
+Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Smartschool-klassen. Laat toe om heel eenvoudig en snel de punten in te voeren van de verschillende onderdelen (en desgewenst per subcategorie) van een examen. Door gebruik te maken van sneltoetsen is het eenvoudig om de punten per vraag in te geven of de fouten per onderdeel te verminderen van het totaal. 
 
 Ga naar [toepassingen](#belangrijkste-toepassingen), [installatie](#installeren-en-gebruiken), [gebruiksscenario's](#gebruiksscenarios), [alle functionaliteiten](#functionaliteiten-in-detail), [privacy](#opslag-privacy-en-verwijderen), [updates](#updates-en-overstappen-naar-de-web-store) of [ontwikkeling](#ontwikkelen-controleren-en-verpakken).
 
@@ -9,7 +9,7 @@ Ga naar [toepassingen](#belangrijkste-toepassingen), [installatie](#installeren-
 | --- | --- |
 | Examens vraag per vraag nakijken | Leg de vraagmaxima vast en voer behaalde punten in met één toets of een getal. |
 | Fouten aftrekken | Start bij het onderdeelmaximum en registreer elke aftrek afzonderlijk. |
-| Vaardigheden beoordelen | Koppel vragen aan subcategorieën zoals Kennis of Toepassing en bereken afzonderlijke subtotalen. |
+| Vaardigheden beoordelen | Koppel vragen aan subcategorieën zoals Kennis of Toepassing en bereken afzonderlijke subtotalen. Zelfs als de vragen van verschillende subcategorieën door elkaar staan, kan een score per subcategorie eenvoudig opgeslagen worden; |
 | Parallelklassen nakijken | Gebruik één examen voor de hele groep en filter op één klas of alle klassen. |
 | Bestaande resultaten analyseren | Laad Smartschool-evaluaties met beschikbare scores en vergelijk ze in tabel, grafiek of boxplot. |
 | Rapportfeedback voorbereiden | Combineer vaste tekst met leerlingnaam en scores; kopieer, beluister, exporteer of verstuur het resultaat. |
