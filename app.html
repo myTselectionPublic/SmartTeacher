@@ -15,10 +15,23 @@
     <label>Rapport / periode<select id="report" disabled><option>Kies een rapport</option></select></label>
   </section>
   <div class="workspace">
-    <aside>
+    <aside id="student-sidebar">
       <a id="show-class" href="#class-overview" hidden>Klasoverzicht</a>
       <div class="aside-title"><h2>Leerlingen</h2><span id="student-count" class="badge">0</span></div><input id="search" type="search" placeholder="Zoek een leerling…" aria-label="Zoek een leerling"><div id="students" class="students"></div><p class="aside-note">Bij verbinden leest SmartTeacher naam-/klasgegevens en je puntenboekindeling uit Smartschool. Examens en scores worden lokaal bewaard. Alleen na bevestiging in Klasoverzicht stuur je evaluaties en scores naar Smartschool.<br><a href="privacy.html" target="_blank" rel="noopener">Privacy en gegevens verwijderen</a></p></aside>
     <main>
+      <section id="council" hidden aria-labelledby="council-title">
+        <div class="class-heading">
+          <div class="class-title-row"><h1 id="council-title">Klasoverzicht · Alle vakken</h1></div>
+          <div class="class-title-row">
+            <div id="council-views" class="view-switch" role="group" aria-label="Weergave alle vakken"></div>
+            <button id="council-export" aria-haspopup="dialog" aria-controls="council-export-dialog" disabled>Exporteren</button>
+            <button id="council-refresh">Vernieuwen</button>
+          </div>
+        </div>
+        <p class="muted" id="council-status" role="status"></p>
+        <p class="muted" id="council-chart-note" hidden>De schaal toont rapportcijfers, geen verondersteld maximum. Alleen numerieke scores tellen mee voor de statistieken.</p>
+        <div id="council-results"></div>
+      </section>
       <div class="exam-toolbar">
         <select id="exam-select" aria-label="Examen" disabled></select>
         <button id="edit-exam" disabled>Vragen instellen</button>
@@ -196,6 +209,24 @@
       <small>Neem vragen en vakcommentaar over uit een andere klas of een ander rapport. Scores worden alleen hersteld uit een back-up van dezelfde groep, hetzelfde vak en dezelfde rapportperiode.</small>
     </button>
     <input id="import" type="file" accept=".json,application/json" hidden>
+  </dialog>
+  <dialog id="council-export-dialog" aria-labelledby="council-export-title">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2 id="council-export-title">Klasoverzicht exporteren</h2>
+        <button aria-label="Sluiten" autofocus>✕</button>
+      </div>
+      <p id="council-export-scope"></p>
+      <p>De volledige tabel met alle vakken, leerlingen, klasgemiddelden en medianen.</p>
+      <button class="export-option" value="excel">
+        <strong>Excel</strong><span>XLSX</span>
+        <small>Een werkblad per klas met vaste kolomkoppen en leerlingnamen.</small>
+      </button>
+      <button class="export-option" value="pdf">
+        <strong>PDF</strong><span>PDF</span>
+        <small>Liggende pagina’s met herhaalde leerlingnamen en kolomkoppen voor brede tabellen.</small>
+      </button>
+    </form>
   </dialog>
   <dialog id="export-dialog" aria-labelledby="export-title" aria-describedby="export-name">
     <form method="dialog">

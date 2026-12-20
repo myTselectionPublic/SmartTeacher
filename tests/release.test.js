@@ -9,6 +9,7 @@ test('store release includes its manifest resources and complete runtime module 
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.version,JSON.parse(read('package.json')).version);
   assert.ok(manifest.description.length <= 132);
+  assert.ok(read('store/SUBMISSION.md').split(/\r?\n/).includes('**Summary (also in manifest):** ' + manifest.description));
   const packaging = read('package.ps1');
   const allowlist = [...packaging.match(/\$extensionFiles = @\(([^\n]+)\)/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);
   assert.equal(allowlist.length,new Set(allowlist).size);
@@ -29,7 +30,8 @@ test('store release includes its manifest resources and complete runtime module 
 });
 
 test('submission images have required dimensions and no embedded pupil metadata', () => {
-  const assets = [['store-icon-128.png',128,128],['promo-440x280.png',440,280],...['01-scoring','02-class-overview','03-comments'].map(name=>[`${name}-1280x800.png`,1280,800])];
+  const assets = [['store-icon-128.png',128,128],['promo-440x280.png',440,280],['marquee-1400x560.png',1400,560],
+    ...['01-scoring','02-class-overview','03-comments','04-graph','05-subjects'].map(name=>[`${name}-1280x800.png`,1280,800])];
   for (const [file,width,height] of assets) {
     const bytes=fs.readFileSync(path.join(root,'store-assets',file));
     assert.equal(bytes.readUInt32BE(16),width,file); assert.equal(bytes.readUInt32BE(20),height,file);

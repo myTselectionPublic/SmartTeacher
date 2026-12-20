@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$extensionFiles = @('manifest.json', 'background.js', 'toolbar.js', 'icon.js', 'bridge.js', 'core.js', 'comments.js', 'excel.js', 'app.html', 'app.js', 'styles.css', 'privacy.html', 'README.md', 'LICENSE', 'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png')
+$extensionFiles = @('manifest.json', 'background.js', 'toolbar.js', 'icon.js', 'bridge.js', 'core.js', 'comments.js', 'excel.js', 'pdf.js', 'app.html', 'app.js', 'styles.css', 'privacy.html', 'README.md', 'LICENSE', 'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png')
 $archivePath = Join-Path $PSScriptRoot 'SmartTeacher.zip'
 foreach ($file in $extensionFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $file) -PathType Leaf)) { throw "Missing release file: $file" }

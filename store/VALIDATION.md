@@ -1,6 +1,6 @@
-# SmartTeacher 1.2.6 release verification
+# SmartTeacher 2.0.0 release verification
 
-Verified locally on 19 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and Chrome for Testing 160.0.8195.19 on Windows. The extension runtime has no third-party dependencies. Browser tooling is not packaged.
+Verified locally on 20 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and Chrome for Testing 160.0.8195.19 on Windows. The extension runtime has no third-party dependencies. Browser tooling is not packaged.
 
 | Check | Result |
 | --- | --- |
@@ -8,20 +8,44 @@ Verified locally on 19 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and
 | `node tests/browser.mjs` | Passed: question/deduction scoring, numeric entry, individual deduction removal/undo, conversions, persistence, imports/exports, class scope, charts/boxplots, responsive layout and feedback reader |
 | Speech privacy regression | Remote-only, empty and local non-Dutch voice lists invoke no speech; local nl-BE selected ahead of local nl-NL and remote nl-BE; paused navigation and cancellation passed |
 | `node tests/extension.mjs` | Passed with the real unpacked MV3 extension and intercepted school responses; confirmed evaluation/grade/report-comment flows and gray/orange/blue-border favicon states verified |
-| `npm run store:assets` | Generated 4 extension icons, store icon, promo and 3 screenshots using only fictional demo data; no external page requests; privacy HTML loaded successfully |
-| Visual review | Promo and all 3 screenshots inspected; actual completed example scores, class statistics and rendered feedback shown; no real school data used |
-| `.\package.ps1` | Created ZIP with manifest at root and exactly 18 allowlisted files |
+| `npm run store:assets` | Generated four extension icons, the store icon, small promo, marquee and five screenshots with fictional data and simulated school responses. Privacy page loaded. No external requests. |
+| Visual review | Inspected both promotions and all five screenshots. Verified completed scores, class statistics, feedback, percentage graph and subject boxplots. Fixed the duplicate sidebar toggle. |
+| `.\package.ps1` | Created ZIP with manifest at root and exactly 19 allowlisted files |
 | `npm run release:verify` | Every ZIP entry's name, CRC and decompressed bytes verified against the working tree; no additional files |
 
 Artifact: `SmartTeacher.zip`
 
-SHA-256: `7841fdc811bde28619f538ea0906c989bdd61fb3f9d4d608538cdb79e2070ad5`
+SHA-256: `fae505aff4439a3c453875480d58ad330c4b9d5fdfc85e1d2c4554ed10e85d3b`
+
+The six-step teacher walkthrough passed the 32-test suite and local Chrome layout and anchor checks at 390px and 1280px. The scoring and comment functions reproduced the fictional example with 8.5/10 and 13.5/20 for a total of 22/30. The 19-file ZIP matches the updated sources.
+
+The README home page update passed 32 tests. Local Markdown previews in Chrome at 390px and 1280px used the public Pages stylesheet. Both loaded all six images, resolved the internal heading links and showed no horizontal page overflow. The release ZIP matches all 19 source files. The website styling and screenshots stay outside the extension.
+
+The store update passed 32 tests and both Chrome suites, including the single sidebar toggle check. The separate store kit contains the verified extension ZIP, eight store PNGs and two publisher documents. Only SmartTeacher.zip is the extension upload.
+
+The 2.0.0 description update passed all 32 tests. The manifest and store summary match at 120 characters. The detailed listing includes the complete requested paragraph. All 19 packaged files matched the source.
+
+Named boxplot score lists passed all 32 unit and resource tests and both Chrome suites. Verified point and percentage pairs, zeros, missing results, tied marks, decimal commas and narrow layouts with fictional data. All 19 ZIP entries matched the source.
+
+The council Excel and PDF exports passed all 32 unit and resource tests and both Chrome suites. Openpyxl opened all five synthetic workbooks and confirmed the two council worksheets, frozen panes, red zero and summary values. Poppler reported four A3 landscape pages. Visual inspection of the first page confirmed names, both header rows and both summaries. The ZIP now includes pdf.js and all 19 entries matched the source.
+
+The all-subject graph and boxplot update passed all 32 unit and resource tests and both Chrome suites. Simulated report checks covered score filters, missing values, zeros, median, pupil navigation and return to the table. All 18 ZIP entries matched the source.
+
+The sticky subject headers passed both Chrome suites and all 32 unit and resource tests. Two simulated class tables retained aligned headers during vertical and horizontal scrolling. All 18 ZIP entries matched the source.
+
+The sidebar toggle passed both Chrome suites and all 32 unit and resource tests. Both overview tables widened and returned to their original width. Changing reports preserved the collapsed state. Verified the 18 ZIP entries against the working tree.
+
+The compact Klassenraad layout passed Chrome checks with a long fictional name, 30 short score columns and a 2048px viewport. All 18 packaged files matched the source.
+
+The 20 December 2026 report selection fix passed all 32 tests and both Chrome suites. Simulated an older worker rejecting council messages and a report list failure followed by selection of another report. Verified all 18 ZIP entries against the current source.
+
+Rebuilt on 20 December 2026 for the read-only Vak → Alle report. The offline Skore klassenraad compatibility check passed. Chrome tests with intercepted requests verified report selection, subject and pupil matching, class filtering and return to normal grading. No live school session was used.
 
 Rebuilt on 20 December 2026 after updating the teacher account and Skore access message. All 32 unit tests, the browser suite and unpacked extension tests passed, including an intercepted failed fetch, session expiry and reconnection. Verified all 18 packaged files against the working tree.
 
 Repackaging can change ZIP metadata and therefore the archive hash; rerun verification and update this record after rebuilding.
 
-This release includes the latest scoring and related features from the current source, replacing the older 1.2.5 submission snapshot. Full source comparison passed; archive-only mode was not used for release acceptance. Both manifest.json and package.json identify version 1.2.6. The privacy policy, submission listing/reviewer instructions and three screenshots were refreshed. No new permissions or scoring migration were introduced by this packaging task. Existing backwards-compatible scoring rules remain documented in AIGEN/SmartTeacher.md.
+Version 2.0.0 passed all 32 tests, the browser suite and unpacked extension suite. Both manifest.json and package.json identify version 2.0.0. The ZIP contains the 19 allowlisted files. Permissions, storage keys and backup formats are unchanged.
 
 Exact archive contents:
 
@@ -41,6 +65,7 @@ icons/icon-16.png
 icons/icon-32.png
 icons/icon-48.png
 manifest.json
+pdf.js
 privacy.html
 styles.css
 toolbar.js

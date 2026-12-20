@@ -336,6 +336,13 @@ try {
   assert.equal(await activeScore(), '3,5');
   await page.click('#show-class');
   assert.equal(await page.$eval('#class-results tbody td', el => el.textContent), '3,5*');
+  const overviewWidth = () => page.$eval('#class-overview .class-scroll', el => el.clientWidth);
+  const expandedWidth = await overviewWidth();
+  await page.click('#class-overview .sidebar-toggle');
+  assert.ok(await overviewWidth() > expandedWidth);
+  assert.ok(await page.$('#student-sidebar[hidden]'));
+  await page.click('#class-overview .sidebar-toggle[aria-expanded="false"]');
+  assert.equal(await overviewWidth(), expandedWidth);
   await page.click('[data-student="demo-0"]');
   await page.keyboard.press('Tab');
   assert.equal(await activeScore(), '12');
@@ -682,11 +689,15 @@ try {
   assert.deepEqual(await scaled.$$eval('.boxplot header strong', els => els.map(el => el.textContent)), ['Taal', 'Lectuur', 'Cultuur', 'Totaal']);
   assert.equal(await scaled.$eval('.boxplot .plot-summary strong', el => el.textContent), 'Mediaan 5%');
   assert.equal(await scaled.$eval('.boxplot.chart-total .plot-summary strong', el => el.textContent), 'Mediaan 2,4%');
+  const scoreList = tab => tab.$$eval('.boxplot details[open] li', items =>
+    items.map(li => [...li.children].map(el => el.textContent)));
+  await scaled.click('.boxplot summary');
+  assert.deepEqual(await scoreList(scaled), [['2. Janssens, Lucas', '0%'], ['1. De Smet, Emma', '10%']]);
   await scaled.click('#chart-points');
   assert.equal(await scaled.$eval('.boxplot .plot-summary strong', el => el.textContent), 'Mediaan 0,5');
   await scaled.setViewport({ width: 480, height: 700 });
   await scaled.click('.boxplot summary');
-  assert.match(await scaled.$eval('.boxplot details[open]', el => el.innerText), /0 · 1/);
+  assert.deepEqual(await scoreList(scaled), [['2. Janssens, Lucas', '0'], ['1. De Smet, Emma', '1']]);
   assert.ok(await scaled.$eval('#class-chart', chart => chart.scrollWidth <= chart.clientWidth));
   await scaled.setViewport({ width: 1024, height: 650 });
   await scaled.click('#view-chart');
@@ -729,13 +740,31 @@ try {
   const connected = await browser.newPage();
   await connected.evaluateOnNewDocument(() => {
     const saved = JSON.parse(localStorage.getItem('mock-group-storage') || '{}');
-    window.chrome = { runtime: { sendMessage: async msg => {
+    window.chrome = { scripting: { executeScript: async ({ args: [method, params] }) => [
+      { result: await window.chrome.runtime.sendMessage({ method, params, direct: true }) }
+    ] }, runtime: { sendMessage: async msg => {
       const { method, params } = msg; let result;
+      if (method.startsWith('council') && !msg.direct)
+        return { ok: false, error: 'Deze Smartschool-aanvraag is niet toegestaan.' };
+      if (method === 'councilReports' && window.failList) return { ok: false, error: 'Failed to fetch' };
       if (method === 'getSessionUser') result = 42;
       else if (method === 'getNavigation') result = { currentWorkyear: 'test-year', navigation: [{ raw: 'Vijfde jaar', children: [{ raw: 'Latijn', children: ['A', 'B'].map((cls, i) => ({ raw: cls, crum: { path: `Vijfde jaar&#187;Latijn&#187;${cls}` }, data: [{ coursename: 'Latijn', data: { classID: String(i + 1), groupID: '2', modelID: '3', courseID: '4', ownerID: String(i + 10) } }] })).reverse() }] }] };
       else if (method === 'init') {
         if (!['3,2', '3,8'].includes(params[3].join(',')) || params[0][0] !== '4') throw new Error('Wrong init arguments');
         result = { left_0: { rowHeader: { sort: ['pupil_1_1', 'pupil_2_2'] }, stream: [{ r: 'pupil_1_1', v: '<span>Student A</span>' }, { r: 'pupil_2_2', v: '<span>Student B</span>' }] }, periods: [{ id: '5', name: 'ST1' }], reports: [{ id: '6', name: 'Rapport ST1', open: 1 }] };
+      } else if (method === 'councilReports') {
+        result = { lvsID: '9' + params[0], reports: [{ id: '6', name: 'ST1', kind: 'a', flag: 0 }] };
+        if (params[0] === '2') result.reports.push({ id: '7', name: 'ST2', kind: 'a', flag: 0 });
+      } else if (method === 'councilDetail') {
+        const [cls, lvsID, report] = params;
+        if (lvsID !== '9' + cls) throw new Error('Wrong class');
+        result = { columns: Array.from({ length: 30 }, (_, i) => ({
+          course: String(Math.min(i, 28) + 5), key: (i + 5) + '_1', title: 'Vak ' + Math.min(i, 28), name: i === 1 ? 'ST' : 'DW'
+        })),
+          pupils: Array.from({ length: 32 }, (_, i) => ({ uid: cls + i, name: 'Voorbeeldleerling met dubbele familienaam ' + i,
+            scores: { '5_1': { text: report === '6' ? '72' : '83' },
+              '6_1': { text: ['0', '72,5', '—'][i] ?? '-', low: i === 0 } } })),
+          summaries: [{ name: 'Gemiddelde', scores: { '5_1': { text: '71,9' } } }] };
       } else if (method === 'getReportsResults') {
         result = { length: 255, cells: [{ r: 'pupil_1_1', p: [1, 6], v: 'Eerdere tekst' }, { r: 'pupil_2_2', p: [1, 6], v: '' }] };
       } else if (method === 'saveType') {
@@ -770,6 +799,120 @@ try {
   await connected.goto(`${base}?source=123`); await connected.waitForSelector('#no-exams:not([hidden])');
   assert.equal(await connected.$$eval('#exam-select option', els => els.length), 0);
   assert.equal(await connected.evaluate(() => localStorage.getItem('mock-group-storage')), null);
+  await connected.select('#course', 'all');
+  await connected.waitForSelector('#council table', { timeout: 3000 });
+  await connected.evaluate(() => {
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (!this.download.startsWith('Klasoverzicht-')) return click.call(this);
+      window.councilFile = fetch(this.href).then(r => r.blob()).then(blob => new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(blob);
+      }));
+    };
+  });
+  async function councilFile(format, filename) {
+    await connected.evaluate(() => { window.councilFile = null; });
+    await connected.click('#council-export');
+    await connected.click('#council-export-dialog [value="' + format + '"]');
+    await connected.waitForFunction(() => !!window.councilFile, { timeout: 8000 });
+    const bytes = Buffer.from(await connected.evaluate(() => window.councilFile), 'base64');
+    if (process.env.XLSX_CHECK_DIR) await fs.writeFile(path.join(process.env.XLSX_CHECK_DIR, filename), bytes);
+    return bytes;
+  }
+  assert.deepEqual(await connected.$$eval('#council-results>section:first-child tfoot tr', rows =>
+    rows.map(row => row.cells[1].textContent)), ['71,9', '72']);
+  const allSheets = await councilFile('excel', 'council.xlsx');
+  for (const token of ['sheet2.xml', 'Gemiddelde', 'Mediaan', 'AD3:AE3', '<v>36.25</v>', '<v>71.9</v>', '<v>0</v>'])
+    assert.ok(allSheets.includes(token), token);
+  const pdf = await councilFile('pdf', 'council.pdf');
+  assert.ok(pdf.toString('ascii', 0, 5) === '%PDF-' && pdf.includes('/Count 4 ') && pdf.includes('%%EOF'));
+  const layout = await connected.$eval('#council tbody tr', row => {
+    const name = row.querySelector('th span'), range = document.createRange();
+    range.selectNodeContents(name);
+    return { lines: range.getClientRects().length, fits: name.scrollWidth <= name.clientWidth,
+      scoreWidth: row.querySelector('td').offsetWidth };
+  });
+  assert.ok(layout.fits && layout.lines === 1 && layout.scoreWidth < 50, JSON.stringify(layout));
+  const originalViewport = connected.viewport();
+  await connected.setViewport({ width: 2048, height: 900 });
+  assert.ok(await connected.$eval('#council .class-scroll', el => el.clientWidth > 1600 && el.scrollWidth === el.clientWidth));
+  await connected.setViewport(originalViewport);
+  for (const index of [0, 1]) {
+    await connected.evaluate(i => {
+      const table = document.querySelectorAll('#council table')[i];
+      table.parentElement.scrollLeft = 260;
+      window.scrollBy(0, table.getBoundingClientRect().top + 240);
+    }, index);
+    await connected.waitForFunction(i => {
+      const table = document.querySelectorAll('#council table')[i];
+      const [subjects, scores] = table.tHead.rows;
+      const rect = el => el.getBoundingClientRect();
+      const cell = scores.cells[9];
+      return Math.abs(rect(subjects).top) < 1 && rect(scores).top === rect(subjects).bottom &&
+        rect(cell).left === rect(table.tBodies[0].rows[0].cells[10]).left &&
+        rect(subjects.cells[0]).left === rect(table.tBodies[0].rows[0].cells[0]).left &&
+        document.elementFromPoint(rect(cell).left + 3, 5) === subjects.cells[10] &&
+        (!i || rect(document.querySelector('#council thead')).bottom <= 0);
+    }, { timeout: 3000 }, index);
+  }
+  await connected.evaluate(() => window.scrollTo(0, 0));
+  const councilWidth = () => connected.$eval('#council .class-scroll', el => el.clientWidth);
+  const withSidebar = await councilWidth();
+  assert.equal(await connected.$$eval('#council .sidebar-toggle', buttons => buttons.length), 1);
+  await connected.click('#council .sidebar-toggle');
+  assert.ok(await councilWidth() > withSidebar);
+  assert.deepEqual(await connected.$$eval('#council h2', els => els.map(el => el.textContent)), ['A', 'B']);
+  await connected.select('#report', 'report:7');
+  assert.ok(await connected.$('#student-sidebar[hidden]'));
+  await connected.click('#council .sidebar-toggle[aria-expanded="false"]');
+  assert.equal(await councilWidth(), withSidebar);
+  assert.match(await connected.$eval('#council-results section p', el => el.textContent), /Geen rapport/);
+  assert.equal(await connected.$eval('#council tbody td', el => el.textContent), '83');
+  await connected.select('#class', '2');
+  assert.equal(await connected.$$eval('#council h2', els => els.length), 1);
+  assert.equal(await connected.$eval('#report', el => el.value), 'report:7');
+  await connected.click('#council-view-chart');
+  assert.equal(await connected.$$eval('.council-chart .chart-pupil', els => els.length), 32);
+  assert.equal(await connected.$eval('.chart-pupil .chart-row strong', el => el.textContent), '83');
+  await connected.select('.council-chart select', 'type:DW');
+  assert.equal(await connected.$eval('.council-chart .chart-pupil', el => el.querySelectorAll('.chart-row').length), 29);
+  await connected.select('.council-chart select', '1');
+  const filtered = await councilFile('excel', 'council-single.xlsx');
+  assert.ok(!filtered.includes('sheet2.xml') && filtered.includes('Vak 28') && filtered.includes('ST2'));
+  assert.equal(await connected.$eval('.council-chart .below-half strong', el => el.textContent), '0');
+  assert.match(await connected.$eval('.council-chart .chart-heading', el => el.textContent), /Mediaan 36,25 · 2 scores/);
+  await connected.click('#council-view-boxplot');
+  assert.equal(await connected.$eval('.council-chart .plot-summary strong', el => el.textContent), 'Mediaan 36,25');
+  await connected.click('.council-chart summary');
+  const testName = i => 'Voorbeeldleerling met dubbele familienaam ' + i;
+  assert.deepEqual(await scoreList(connected), [[testName(0), '0'], [testName(1), '72,5']]);
+  await connected.select('.council-chart select', 'all');
+  await connected.click('.council-chart summary');
+  assert.deepEqual(await scoreList(connected), Array.from({ length: 32 }, (_, i) => [testName(i), '83']));
+  assert.equal(await connected.$$eval('.council-chart .boxplot', els => els.length), 30);
+  assert.match(await connected.$eval('.council-chart .boxplot:last-child', el => el.textContent), /Geen numerieke scores/);
+  await connected.click('#students button');
+  assert.ok(await connected.$('.council-chart .chart-pupil.selected'));
+  await connected.click('#council-view-table');
+  await connected.select('#council-results select', '28');
+  assert.ok(await connected.$eval('#council-results .class-scroll', el => el.scrollLeft > 0));
+  await connected.click('#students button');
+  assert.ok(await connected.$('#council tr.selected'));
+  await connected.evaluate(() => { window.failList = true; });
+  await connected.click('#council-refresh');
+  await connected.waitForSelector('#report:not(:disabled)');
+  assert.deepEqual(await connected.$$eval('#report option', els => els.map(el => el.value)), ['report:6', 'report:7']);
+  assert.equal(await connected.$eval('#report', el => el.value), 'report:7');
+  await connected.evaluate(() => { window.failList = false; });
+  await connected.select('#report', 'report:6');
+  await connected.waitForSelector('#council tbody td');
+  assert.equal(await connected.$eval('#council tbody td', el => el.textContent), '72');
+  await connected.select('#class', 'all');
+  await connected.select('#course', '4');
+  await connected.waitForSelector('#new-exam:not(:disabled)', { timeout: 3000 });
+  assert.equal(await connected.evaluate(() => localStorage.getItem('mock-group-storage')), null);
   await connected.click('#new-exam');
   assert.equal(await connected.$('.edit-section, #categories button'), null);
   const managerVisible = () => connected.$eval('#category-editor', el => !!el.offsetHeight);
@@ -801,7 +944,7 @@ try {
   await connected.click('#exam-form button[type="submit"]');
   assert.deepEqual(await connected.$$eval('#class option', els => els.map(el => el.textContent)), ['Alle', 'A', 'B']);
   assert.equal(await connected.$eval('#class', el => el.value), 'all');
-  assert.equal(await connected.$$eval('#course option', els => els.length), 1);
+  assert.deepEqual(await connected.$$eval('#course option', els => els.map(el => el.textContent)), ['Latijn', 'Alle']);
   assert.equal(await connected.$$eval('.student', els => els.length), 2);
   assert.deepEqual(await connected.$$eval('#students .student-class, #students strong', els => els.map(el => el.textContent)),
     ['A', 'Student A', 'B', 'Student B']);

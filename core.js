@@ -259,8 +259,11 @@ export function examTotals(exam, studentId) {
     return { ...sum, scored: sum.scored + t.scored, max: sum.max + t.max, answered: sum.answered + t.answered, count: sum.count + t.count };
   }, { scored: 0, max: 0, answered: 0, count: 0 });
 }
+export function isCompletedScore(score) {
+  return score.count > 0 && score.answered === score.count;
+}
 function completedScores(results) {
-  return results.filter(t => t.count > 0 && t.answered === t.count).map(t => t.scored).sort((a, b) => a - b);
+  return results.filter(isCompletedScore).map(t => t.scored).sort((a, b) => a - b);
 }
 export function boxPlotStats(results) {
   const values = completedScores(results);

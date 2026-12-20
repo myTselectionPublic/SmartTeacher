@@ -1,0 +1,65 @@
+<link rel="icon" href="{{ '/icons/icon-32.png' | relative_url }}" type="image/png">
+<style>
+  .markdown-body:has(.st-gallery) {
+    --st-blue: #005da4;
+    color: #23384d;
+    line-height: 1.65;
+    padding-bottom: 48px;
+  }
+  /* The banner carries the visible title. Retain the heading for screen readers. */
+  .markdown-body:has(.st-gallery) #smartteacher {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #smartteacher + p img { display: block; width: 100%; border-radius: 16px; }
+  #smartteacher + p + p { font-size: 1.14em; }
+  .markdown-body:has(.st-gallery) h2 {
+    color: #123961;
+    margin-top: 2em;
+    padding: 0 0 0 14px;
+    border-left: 4px solid #ff520e;
+    border-bottom: 0;
+  }
+  .markdown-body:has(.st-gallery) a { color: var(--st-blue); }
+  .markdown-body .st-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 0;
+  }
+  .st-actions a {
+    background: #eaf4ff;
+    padding: 11px 18px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 9px;
+  }
+  .markdown-body .st-actions a:first-child { color: white; background: var(--st-blue); }
+  .st-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .st-gallery a {
+    display: block;
+    border: 1px solid #ceddeb;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px #143b6510;
+  }
+  .st-gallery a:first-child { grid-column: 1 / -1; }
+  .st-gallery a:hover { border-color: var(--st-blue); }
+  .st-gallery img { display: block; width: 100%; }
+  .st-gallery strong { display: block; padding: 12px 16px; }
+  .markdown-body:has(.st-gallery) blockquote {
+    background: #edf6ff;
+    color: #244362;
+    border-color: var(--st-blue);
+    padding: 14px 18px;
+  }
+  @media (max-width: 640px) {
+    .st-gallery { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .st-actions a:first-child { width: 100%; text-align: center; }
+    .st-actions a { padding-inline: 12px; font-size: 15px; }
+  }
+</style>

@@ -51,13 +51,29 @@ try {
   const school = await browser.newPage();
   await school.setRequestInterception(true);
   let expired = false, failFetch = false;
+  const councilCalls = [];
   const writes = [];
   let feedback = '', reportOpen = true;
   school.on('request', request => {
     if (request.isNavigationRequest()) return request.respond({ contentType: 'text/html', body: '<title>Test</title>' });
+    const url = new URL(request.url());
+    if (url.searchParams.get('file') === 'classcouncil_dash') {
+      councilCalls.push(url.searchParams.get('scID'));
+      return request.respond({ contentType: 'text/html', body: '<div classID="88" skoreClassID="1"></div>' });
+    }
     const method = new URLSearchParams(request.postData()).get('rpc_method');
     if (failFetch && method === 'getSessionUser') return request.abort('failed');
     const args = JSON.parse(new URLSearchParams(request.postData()).get('rpc_params'));
+    if (url.search === '?module=LVS&file=backend&function=RPC') {
+      councilCalls.push([method, args]);
+      const html = `<div id="columns"><div courseID="4" pos="1,2">DW</div><div courseID="9" pos="1,2">ST</div></div>
+        <div id="pupilTitles"><div dojoAttachPoint="rowt_7"><div class="jbox-tooltip">Testleerling</div></div></div>
+        <div id="pupilresults"><div uid="7" cid="9_1,2" style="color:red">0</div><div uid="7" cid="4_1,2">72,5</div></div>
+        <div dojoAttachPoint="rowt_klasgem" row="0"></div><div id="classresults"><div row="0" col="0">72,5</div></div>`;
+      const subjects = { 1: { 4: { coursename: 'Latijn' }, 9: { coursename: 'Wiskunde' } } };
+      const result = method === 'getReports' ? [['Herfst', '23', '', 'a', 0, 'ST1']] : [html, 0, '', '', '', '', JSON.stringify(subjects)];
+      return request.respond({ contentType: 'application/json', body: JSON.stringify({ session: 1, result }) });
+    }
     if (method === 'saveEvaluation' || method === 'saveGrade') writes.push({ method, args });
     if (method === 'saveType') {
       writes.push({ method, args });
@@ -96,6 +112,18 @@ try {
     assert.equal(await workspace.$eval('#students strong', el => el.textContent), 'Testleerling');
     assert.equal(await workspace.$$eval('#exam-select option', els => els.length), 0);
   }
+  await checkRoster();
+  await workspace.select('#course', 'all');
+  await workspace.waitForSelector('#council tbody td', { timeout: 5000 });
+  assert.deepEqual(councilCalls, ['1', ['getReports', ['1']], ['getClassDetail', ['rep_23', '88', 1, 'a', 0]]]);
+  assert.deepEqual(await workspace.$$eval('#council [scope="colgroup"]', nodes => nodes.map(n => n.textContent)), ['Latijn', 'Wiskunde']);
+  assert.deepEqual(await workspace.$$eval('#council tbody td', nodes => nodes.map(n => n.textContent)), ['72,5', '0']);
+  assert.equal(await workspace.$eval('#council td.below-half', el => el.textContent), '0');
+  assert.equal(await workspace.$eval('#council tfoot td', el => el.textContent), '72,5');
+  assert.ok(await workspace.$('.exam-toolbar[hidden]'));
+  assert.deepEqual(writes, []);
+  await workspace.select('#course', '4');
+  await workspace.waitForSelector('.exam-toolbar:not([hidden]) #new-exam:not(:disabled)');
   await checkRoster();
   await workspace.goto(appUrl.replace('demo=1', 'source=99999999'));
   await checkRoster();

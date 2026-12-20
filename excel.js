@@ -49,12 +49,12 @@ function column(n) {
 }
 
 const styles = `<styleSheet xmlns="${ns}">
-  <fonts count="3">${[10, 10, 14].map((size, i) => `<font>${i ? '<b/>' : ''}<sz val="${size}"/><color rgb="${i ? 'FF0067AD' : 'FF262626'}"/><name val="Segoe UI"/></font>`).join('')}</fonts>
+  <fonts count="4">${[10, 10, 14, 10].map((size, i) => `<font>${i ? '<b/>' : ''}<sz val="${size}"/><color rgb="${i === 3 ? 'FFBC2537' : i ? 'FF0067AD' : 'FF262626'}"/><name val="Segoe UI"/></font>`).join('')}</fonts>
   <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
   ${['DCEEFF','EDF5FC','F2F8FF'].map(rgb => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>
   <borders count="2"><border/><border><bottom style="thin"><color rgb="FFD3D9DF"/></bottom></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="8">${[[0,0,'left'],[2,0,'left'],[1,2,'center'],[1,3,'left'],[0,0,'right'],[1,4,'right'],[1,2,'right'],[1,2,'left']].map(([font,fill,align]) =>
+  <cellXfs count="12">${[[0,0,'left'],[2,0,'left'],[1,2,'center'],[1,3,'left'],[0,0,'right'],[1,4,'right'],[1,2,'right'],[1,2,'left'],[0,0,'center'],[3,0,'center'],[1,4,'center'],[1,3,'center']].map(([font,fill,align]) =>
     `<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${align}" vertical="center" wrapText="1"/></xf>`).join('')}</cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -144,14 +144,59 @@ export function classWorkbook({ detailed, groups, columns, rows, classes, stats,
   return workbook('Klasoverzicht', lines, merges, frozen, [36, ...columns.map(() => 19)]);
 }
 
+export function councilWorkbook(tables, report) {
+  const used = new Set(['history']);
+  return sheetsWorkbook(tables.map(({ className, columns, groups, pupils, summaries }) => {
+    const base = className.replace(/[\\/?*\[\]:]/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Klas';
+    let name = base.slice(0, 31).trimEnd().replace(/'+$/, '');
+    for (let i = 2; used.has(name.toLowerCase()); i++) {
+      const suffix = ' (' + i + ')';
+      name = base.slice(0, 31 - suffix.length) + suffix;
+    }
+    used.add(name.toLowerCase());
+    const { row, banner, lines, merges } = worksheet(columns.length + 1);
+    banner('Klasoverzicht · Alle vakken', 1, 26);
+    banner(className + ' · ' + report, 0, 28);
+    const headers = [[1, 'Leerling', 3]], widths = [42];
+    merges.push('A3:A4');
+    let c = 2;
+    for (const { title, span } of groups) {
+      headers.push([c, title, 2]);
+      if (span > 1) merges.push(column(c) + '3:' + column(c + span - 1) + '3');
+      for (let i = 0; i < span; i++) widths.push(Math.max(10, Math.ceil(title.length / (span * 2)) + 3, columns[c + i - 2].name.length + 2));
+      c += span;
+    }
+    row(40, headers);
+    row(24, columns.map(({ name }, i) => [i + 2, name, 11]));
+    function scoresRow(person, summary) {
+      row(person.name.length > 35 ? 36 : 22, [[1, person.name, summary ? 7 : 0], ...columns.map(({ key }, i) => {
+        const score = person.scores[key], text = score?.text || '—';
+        const value = /^\d+(?:[.,]\d+)?$/.test(text) ? Number(text.replace(',', '.')) : text;
+        return [i + 2, value, summary ? 10 : score?.low ? 9 : 8];
+      })]);
+    }
+    pupils.forEach(person => scoresRow(person, false));
+    summaries.forEach(person => scoresRow(person, true));
+    return { name, lines, merges, frozen: 4, widths };
+  }));
+}
+
 function workbook(name, lines, merges, frozen, widths) {
-  const sheet = `<worksheet xmlns="${ns}">
+  return sheetsWorkbook([{ name, lines, merges, frozen, widths }]);
+}
+function sheetsWorkbook(sheets) {
+  const files = {};
+  const paths = sheets.map(({ lines, merges, frozen, widths }, i) => {
+    const path = 'worksheets/sheet' + (i + 1) + '.xml';
+    files['xl/' + path] = `<worksheet xmlns="${ns}">
     <sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="${frozen}" topLeftCell="B${frozen + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
     <cols>${widths.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
     <sheetData>${lines.join('')}</sheetData>
     <mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>
     <pageSetup orientation="landscape"/>
   </worksheet>`;
+    return path;
+  });
   const relationships = entries => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entries.map(([type, target], i) =>
     `<Relationship Id="rId${i + 1}" Type="${rel}/${type}" Target="${target}"/>`).join('')}</Relationships>`;
   return zip({
@@ -160,12 +205,12 @@ function workbook(name, lines, merges, frozen, widths) {
       <Default Extension="xml" ContentType="application/xml"/>
       <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
       <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+      ${paths.map(path => `<Override PartName="/xl/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
     </Types>`,
     '_rels/.rels': relationships([['officeDocument','xl/workbook.xml']]),
-    'xl/workbook.xml': `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': relationships([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']]),
+    'xl/workbook.xml': `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets>${sheets.map(({ name }, i) => `<sheet name="${xml(name).replaceAll('"', '&quot;')}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': relationships([...paths.map(path => ['worksheet', path]), ['styles','styles.xml']]),
     'xl/styles.xml': styles,
-    'xl/worksheets/sheet1.xml': sheet
+    ...files
   });
 }

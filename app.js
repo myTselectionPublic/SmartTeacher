@@ -1,9 +1,11 @@
 import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, examFromEvaluations, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
-import { boxPlotStats } from './core.js';
+import { smartschoolRpc } from './bridge.js';
+import { boxPlotStats, isCompletedScore } from './core.js';
 import { evaluationPlan, sendEvaluations } from './core.js';
-import { classWorkbook, commentWorkbook } from './excel.js';
+import { classWorkbook, commentWorkbook, councilWorkbook } from './excel.js';
+import { councilPdf } from './pdf.js';
 const $ = id => document.getElementById(id);
 const session = globalThis.chrome?.storage?.session;
 if (session) {
@@ -61,6 +63,8 @@ function select(id, items, selected) {
 function refreshDisabled() {
   for (const id of ['direction', 'class', 'course', 'report']) $(id).disabled = busy || !$(id).options.length || !options.length;
   $('connect').disabled = busy;
+  $('council-refresh').disabled = busy;
+  $('council-export').disabled = busy || !councilClasses.some(entry => entry.table);
   $('new-exam').disabled = busy || !contextKey;
   $('show-class').hidden = !contextKey || !students.length || (demo && !exam());
   $('load-evaluations').hidden = demo;
@@ -88,12 +92,27 @@ const skoreAccessHint = 'Meld je in Smartschool aan met een leerkrachtaccount da
 async function rpc(method, args = [], expectedOrigin) {
   try {
     if (!globalThis.chrome?.runtime?.sendMessage) throw new Error('Installeer de extensie in Chrome om met Smartschool te verbinden.');
-    const result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args,
-      teacher: method === 'getSessionUser' ? null : teacher, expectedOrigin });
+    // An unpacked extension can still have an older worker that predates the council methods.
+    let result;
+    if (method === 'councilReports' || method === 'councilDetail') {
+      const [frame] = await chrome.scripting.executeScript({
+        target: { tabId: source }, world: 'MAIN', func: smartschoolRpc,
+        args: [method, args, teacher, expectedOrigin]
+      });
+      result = frame?.result;
+    } else {
+      result = await chrome.runtime.sendMessage({ type: 'rpc', tabId: source, method, params: args,
+        teacher: method === 'getSessionUser' ? null : teacher, expectedOrigin });
+    }
     if (!result?.ok) throw new Error(result?.error || 'Geen verbinding met Smartschool.');
     origin = result.origin;
     return result.result;
   } catch (error) {
+    if (method === 'councilReports' || method === 'councilDetail') {
+      if (/failed to fetch|HTTP (401|403)|sessie|weigerde de aanvraag/i.test(error.message))
+        throw new Error('Kan het rapport niet laden. Controleer je verbinding en je toegang tot Skore klassenraad voor deze klas.');
+      throw error;
+    }
     setConnected(false);
     if (['getSessionUser', 'getNavigation', 'init'].includes(method)) {
       if (/failed to fetch/i.test(error.message))
@@ -124,6 +143,8 @@ function persist() {
   });
 }
 function invalidateContext() {
+  councilClasses = [];
+  $('council-results').replaceChildren();
   contextKey = null; students = []; db = { exams: [], selected: null }; history = []; studentId = null; render();
 }
 async function connect() {
@@ -135,8 +156,9 @@ async function connect() {
     if (!tab) throw new Error('Geen toegankelijke Smartschool-tab gevonden. Open je schoolsite in dit Chrome-profiel en controleer de sitetoegang van de extensie.');
     source = tab.id;
   }
-  demo = false; options = []; reports = []; invalidateContext();
+  demo = false; options = []; reports = [];
   for (const id of ['direction', 'class', 'course', 'report']) select(id, []);
+  invalidateContext();
   $('connection').textContent = 'Verbinden…';
   teacher = await rpc('getSessionUser');
   if (!(Number(teacher) > 0)) {
@@ -172,7 +194,7 @@ function filterRoster() {
 async function loadClass(reset = false) {
   const choices = directionOptions().filter(o => $('class').value === 'all' || String(o.classID) === $('class').value);
   const courses = new Map(choices.map(o => [String(o.courseID), { id: String(o.courseID), name: o.course }]));
-  select('course', [...courses.values()], reset ? undefined : $('course').value);
+  select('course', [...courses.values(), { id: 'all', name: 'Alle' }], reset ? undefined : $('course').value);
   if (!reset && contextKey && chosen && String(chosen.courseID) === $('course').value) {
     filterRoster();
     render();
@@ -181,6 +203,7 @@ async function loadClass(reset = false) {
   await loadCourse();
 }
 async function loadCourse() {
+  if ($('course').value === 'all') return loadCouncil();
   courseClasses = directionOptions().filter(o => String(o.courseID) === $('course').value)
     .sort((a, b) => classOrder.compare(a.className, b.className));
   chosen = courseClasses[0];
@@ -238,6 +261,7 @@ async function readReportStore(entries, reportID) {
   return { key, stored, migrate, oldKeys: [...classes.keys()] };
 }
 async function loadReport() {
+  if ($('course').value === 'all') return councilClasses.some(c => c.error) ? loadCouncil() : loadCouncilResults();
   const report = selectedReport(); contextKey = null; history = []; db = { exams: [], selected: null }; render();
   if (!report) { notice('Dit puntenboek bevat geen rapporten of periodes.', true); return; }
   const { key, stored, migrate, oldKeys } = await readReportStore(courseClasses, report.id);
@@ -259,6 +283,178 @@ async function loadReport() {
   notice(demo ? 'Voorbeeldmodus · fictieve leerlingen. Je wijzigingen blijven apart van je Smartschool-gegevens.' : `${students.length} leerlingen geladen. Scores worden lokaal bewaard. Gebruik CSV voor je totalen; er worden geen punten naar Smartschool geschreven.`);
 }
 let viewingClass = false;
+let councilClasses = [];
+let councilView = 'table';
+const councilMode = () => !demo && $('course').value === 'all';
+// Horizontal overflow makes native sticky headers follow the table scroller instead of the page.
+// Move the original two rows together, stopping at the bottom of their own class.
+function pinCouncilHeaders() {
+  if ($('council').hidden || councilView !== 'table') return;
+  for (const table of $('council-results').querySelectorAll('table')) {
+    const { top, height } = table.getBoundingClientRect();
+    const head = table.tHead;
+    const offset = Math.max(0, Math.min(-top, height - head.getBoundingClientRect().height));
+    head.style.transform = offset ? `translateY(${offset}px)` : '';
+  }
+}
+window.addEventListener('scroll', pinCouncilHeaders, { passive: true });
+window.addEventListener('resize', pinCouncilHeaders);
+new ResizeObserver(pinCouncilHeaders).observe($('council-results'));
+async function loadCouncil() {
+  const previous = $('report').value;
+  const knownReports = reports.filter(r => r.id.startsWith('report:'));
+  dismiss('notice');
+  invalidateContext();
+  select('report', knownReports, previous);
+  $('council-status').textContent = 'Rapporten uit Skore klassenraad laden…';
+  const entries = directionOptions().filter(o => $('class').value === 'all' || String(o.classID) === $('class').value);
+  const unique = new Map(entries.map(o => [String(o.classID), o.className]));
+  courseClasses = entries;
+  const available = new Map();
+  for (const [classID, className] of [...unique].sort((a, b) => classOrder.compare(a[1], b[1]))) {
+    try {
+      const data = await rpc('councilReports', [classID], origin);
+      councilClasses.push({ classID, className, ...data });
+      for (const report of data.reports) {
+        const id = 'report:' + report.id;
+        available.set(id, { id, name: report.name, rpcId: report.id });
+      }
+    } catch (error) {
+      councilClasses.push({ classID, className, error: error.message });
+    }
+  }
+  if (councilClasses.some(c => c.error)) {
+    for (const r of knownReports) if (!available.has(r.id)) available.set(r.id, r);
+  }
+  reports = [...available.values()];
+  select('report', reports, previous);
+  await loadCouncilResults();
+}
+async function loadCouncilResults() {
+  const report = selectedReport(), results = $('council-results');
+  results.replaceChildren();
+  $('council-status').textContent = 'Resultaten uit Skore klassenraad laden…';
+  students = [];
+  $('search').value = '';
+  renderStudents();
+  for (const entry of councilClasses) {
+    delete entry.updateView;
+    delete entry.table;
+    const { classID, className, lvsID } = entry;
+    const section = document.createElement('section');
+    const heading = document.createElement('h2');
+    heading.textContent = className;
+    section.append(heading);
+    results.append(section);
+    try {
+      if (entry.error) throw new Error(entry.error);
+      const target = entry.reports.find(r => r.id === report?.rpcId);
+      if (!target) throw new Error('Geen rapport beschikbaar voor deze klas.');
+      const data = await rpc('councilDetail', [classID, lvsID, target.id, target.kind, target.flag], origin);
+      if (!data.pupils.length) throw new Error('Geen leerlingen gevonden in dit rapport.');
+      const groups = [];
+      for (const column of data.columns) {
+        if (groups.at(-1)?.course !== column.course) groups.push({ ...column, span: 0 });
+        groups.at(-1).span++;
+      }
+      const chartRows = councilScores(data, classID);
+      data.summaries = ['Gemiddelde', 'Mediaan'].map((name, i) => {
+        const scores = data.summaries.find(row => row.name === name)?.scores ?? {};
+        data.columns.forEach(({ key }, index) => {
+          if (scores[key]?.text) return;
+          const stats = classStats(chartRows.map(row => row.scores[index]));
+          const value = i ? stats.median : stats.average;
+          scores[key] = { text: value == null ? '—' : fmt(value) };
+        });
+        return { name, scores };
+      });
+      const cells = row => data.columns.map(({ key, course }, index) => {
+        const value = row.scores[key];
+        const start = course !== data.columns[index - 1]?.course;
+        return `<td class="${start ? 'subject-start' : ''}${value?.low ? ' below-half' : ''}">${escape(value?.text || '—')}</td>`;
+      }).join('');
+      const rows = data.pupils.map(pupil => {
+        const id = `pupil_${pupil.uid}_${classID}`;
+        students.push({ id, name: pupil.name, classID, className });
+        return `<tr id="council-${escape(id)}"><th scope="row"><span>${escape(pupil.name)}</span></th>${cells(pupil)}</tr>`;
+      });
+      section.insertAdjacentHTML('beforeend', `<div class="class-scroll wide" tabindex="0">
+        <table aria-label="${escape(className + ' · ' + report.name)}">
+          <thead><tr><th rowspan="2">Leerling</th>${groups.map(g => `<th scope="colgroup" colspan="${g.span}">${escape(g.title)}</th>`).join('')}</tr>
+          <tr>${data.columns.map(c => `<th scope="col">${escape(c.name)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.join('')}</tbody>
+          <tfoot>${data.summaries.map(row => `<tr><th scope="row">${escape(row.name)}</th>${cells(row)}</tr>`).join('')}</tfoot>
+        </table></div>`);
+      if (groups.length > 3) {
+        const jump = document.createElement('select');
+        jump.setAttribute('aria-label', 'Ga naar vak in ' + className);
+        jump.append(new Option('Ga naar vak…', ''), ...groups.map((g, i) => new Option(g.title, String(i))));
+        jump.onchange = () => {
+          const scroll = section.querySelector('.class-scroll');
+          const header = section.querySelectorAll('th[scope="colgroup"]')[Number(jump.value)];
+          scroll.scrollLeft += header.getBoundingClientRect().left - section.querySelector('th[rowspan]').getBoundingClientRect().right;
+        };
+        const toolbar = document.createElement('div');
+        toolbar.className = 'class-heading';
+        section.prepend(toolbar);
+        toolbar.append(heading, jump);
+      }
+      entry.updateView = councilChart(section, data, classID, chartRows);
+      entry.updateView();
+      entry.table = { ...data, groups, className };
+    } catch (error) {
+      const warning = document.createElement('p');
+      warning.textContent = error.message;
+      section.append(warning);
+    }
+  }
+  if (students.length) setConnected(true);
+  renderStudents();
+  $('council-status').textContent = ['Skore klassenraad', report?.name, students.length + ' leerlingen', 'Alleen lezen'].filter(Boolean).join(' · ');
+  pinCouncilHeaders();
+}
+$('council-refresh').onclick = () => run(loadCouncil);
+const councilDialog = $('council-export-dialog');
+$('council-export').onclick = () => {
+  const loaded = councilClasses.filter(c => c.table).map(c => c.className);
+  const missing = councilClasses.filter(c => !c.table).map(c => c.className);
+  $('council-export-scope').textContent = selectedReport().name + ' · ' + loaded.join(', ') +
+    (missing.length ? '. Geen gegevens voor ' + missing.join(', ') + '.' : '');
+  councilDialog.returnValue = '';
+  councilDialog.showModal();
+};
+councilDialog.onclose = () => {
+  const format = councilDialog.returnValue;
+  if (!['excel', 'pdf'].includes(format)) return;
+  run(async () => {
+    const tables = councilClasses.map(c => c.table).filter(Boolean);
+    const report = selectedReport().name;
+    const file = 'Klasoverzicht-' + report + '-' + (tables.length === 1 ? tables[0].className : 'Alle-klassen');
+    if (format === 'excel') download(file + '.xlsx', councilWorkbook(tables, report),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    else download(file + '.pdf', await councilPdf(tables, report), 'application/pdf');
+  });
+};
+const sidebar = $('student-sidebar');
+const sidebarToggles = [...document.querySelectorAll('.class-title-row:has(> h1)')].map(row => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sidebar-toggle with-icon';
+  button.setAttribute('aria-controls', sidebar.id);
+  button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M9 3v18m8-13-4 4 4 4"/></svg>';
+  button.onclick = () => setSidebarVisible(sidebar.hidden);
+  row.prepend(button);
+  return button;
+});
+function setSidebarVisible(visible) {
+  sidebar.hidden = !visible;
+  for (const button of sidebarToggles) {
+    button.setAttribute('aria-expanded', String(visible));
+    button.title = visible ? 'Leerlingenlijst inklappen' : 'Leerlingenlijst uitklappen';
+    button.setAttribute('aria-label', button.title);
+  }
+}
+setSidebarVisible(true);
 function selectStudent(id) {
   viewingClass = false;
   studentId = id; questionIndex = 0;
@@ -282,6 +478,7 @@ function renderStudents() {
   $('students').innerHTML = students.filter(s => studentLabel(s).toLocaleLowerCase().includes(search)).map((s, i, visible) => {
     const heading = grouped && (!i || visible[i - 1].classID !== s.classID)
       ? `<h3 class="student-class">${escape(s.className)}</h3>` : '';
+    if (councilMode()) return `${heading}<button class="student" data-student="${escape(s.id)}">${escape(s.name)}</button>`;
     const scores = exam()?.scores[s.id] ?? {};
     const t = { count: items.length, answered: items.filter(item =>
       item.mode === 'mistakes' ? scores[item.id]?.done : Object.hasOwn(scores, item.id)).length };
@@ -319,6 +516,17 @@ $('show-categories').onchange = renderClassOverview;
 let classView = 'table';
 const views = ['table', 'chart', 'boxplot'];
 for (const view of views) {
+  const button = $('view-' + view).cloneNode(true);
+  button.id = 'council-view-' + view;
+  button.setAttribute('aria-controls', 'council-results');
+  $('council-views').append(button);
+  button.onclick = () => {
+    councilView = view;
+    for (const id of views) $('council-view-' + id).setAttribute('aria-pressed', String(id === view));
+    $('council-chart-note').hidden = view === 'table';
+    for (const entry of councilClasses) entry.updateView?.();
+    pinCouncilHeaders();
+  };
   $('view-' + view).onclick = () => {
     classView = view;
     for (const id of views) $('view-' + id).setAttribute('aria-pressed', String(id === view));
@@ -364,15 +572,90 @@ function classOverviewData() {
 function cell(t) {
   return !t.answered && !t.pending ? '—' : fmt(t.scored) + (t.answered < t.count ? '*' : '');
 }
-function renderBoxPlots(metrics, rows) {
-  $('chart-bars').innerHTML = metrics.map(({ index, label, key }) => {
+function councilScores({ columns, pupils }, classID) {
+  return pupils.map(pupil => ({
+    id: 'bar-pupil_' + pupil.uid + '_' + classID, name: pupil.name,
+    scores: columns.map(({ key }) => {
+      const { text = '', low } = pupil.scores[key] ?? {};
+      const number = text.trim().replace(',', '.').replace(/\s*%$/, '');
+      const scored = /^\d+(?:\.\d+)?$/.test(number) ? Number(number) : NaN;
+      return { text, low, scored, answered: Number(Number.isFinite(scored)), count: 1 };
+    })
+  }));
+}
+function councilChart(section, { columns }, classID, rows) {
+  const table = section.querySelector('.class-scroll');
+  const jump = section.querySelector('select');
+  const chart = document.createElement('div');
+  chart.className = 'council-chart';
+  chart.innerHTML = '<div class="chart-heading"><label>Score<select></select></label><span class="muted"></span></div><div></div>';
+  section.append(chart);
+  const select = chart.querySelector('select'), info = chart.querySelector('span'), body = chart.lastElementChild;
+  const metrics = columns.map(({ title, name }, index) => ({
+    index, label: [title, name].filter(Boolean).join(' › '), type: name.replace(/\s+tot\.?$/i, '').trim()
+  }));
+  select.add(new Option('Alle', 'all'));
+  const types = new Set(metrics.map(m => m.type).filter(Boolean));
+  for (const type of types) {
+    const count = metrics.filter(m => m.type === type).length;
+    if (count > 1 && count < metrics.length) select.add(new Option('Alle vakken · ' + type, 'type:' + type));
+  }
+  for (const m of metrics) select.add(new Option(m.label, String(m.index)));
+  function draw() {
+    const shown = metrics.filter(m => select.value === 'all' || select.value === 'type:' + m.type || select.value === String(m.index));
+    const single = shown.length === 1;
+    let scale = 100;
+    for (const row of rows) for (const { index } of shown) {
+      const score = row.scores[index];
+      if (score.answered && score.scored > scale) scale = Math.ceil(score.scored / 10) * 10;
+    }
+    const stats = single && classStats(rows.map(row => row.scores[shown[0].index]));
+    info.textContent = stats?.count ? `Gemiddelde ${fmt(stats.average)} · Mediaan ${fmt(stats.median)} · ${stats.count} scores`
+      : councilView === 'boxplot' ? 'Scoreverdeling per vak' : 'Rapportcijfers per leerling';
+    if (councilView === 'boxplot') {
+      info.textContent += ' · De blauwe rechthoek toont de middelste 50%, de donkere lijn de mediaan en de oranje stippen de uitschieters.';
+      body.innerHTML = boxPlots(shown, rows, false, scale);
+      return;
+    }
+    const axis = `<div class="chart-row chart-axis"><span>${single ? 'Leerling' : 'Vak'}</span>
+      <div><span>0</span><span>${fmt(scale / 2)}</span><span>${fmt(scale)}</span></div><span>Score</span></div>`;
+    body.innerHTML = axis + rows.map(row => {
+      const bars = shown.map(({ index, label }) => {
+        const score = row.scores[index];
+        const width = score.answered ? 100 * (score.scored / scale) : 0;
+        return `<div class="chart-row${score.low ? ' below-half' : ''}">
+          <span>${escape(single ? row.name : label)}</span>
+          <div class="chart-track" aria-hidden="true"><div style="width:${width}%"></div></div>
+          <strong>${escape(score.text || '—')}</strong></div>`;
+      }).join('');
+      return `<div id="${escape(row.id)}" class="${single ? 'single-pupil' : 'chart-pupil'}">${single ? '' : '<h4>' + escape(row.name) + '</h4>'}${bars}</div>`;
+    }).join('');
+  }
+  select.onchange = draw;
+  return () => {
+    chart.hidden = councilView === 'table';
+    table.hidden = !chart.hidden;
+    if (jump) jump.hidden = table.hidden;
+    if (!chart.hidden) draw();
+  };
+}
+function boxPlots(metrics, rows, percent, reportScale = null) {
+  return metrics.map(({ index, label, key }) => {
     const plot = boxPlotStats(rows.map(row => row.scores[index]));
-    const max = rows[0].scores[index].max;
-    const format = value => chartPercent ? percentFormat.format(100 * value / max) + '%' : fmt(value);
+    const max = reportScale ?? rows[0].scores[index].max;
+    const format = value => percent ? percentFormat.format(100 * value / max) + '%' : fmt(value);
     const pos = value => 100 * value / max;
-    const heading = `<header><strong>${escape(label)}</strong><span>${plot?.values.length ?? 0} / ${rows.length} nagekeken</span></header>`;
-    if (!plot || !max) return `<section class="boxplot">${heading}Geen volledige scores</section>`;
+    const heading = `<header><strong>${escape(label)}</strong><span>${plot?.values.length ?? 0} / ${rows.length} ${reportScale ? 'scores' : 'nagekeken'}</span></header>`;
+    if (!plot || !max) return `<section class="boxplot">${heading}${reportScale ? 'Geen numerieke scores' : 'Geen volledige scores'}</section>`;
     const { values, low, q1, median, q3, high } = plot;
+    const entries = rows.filter(row => isCompletedScore(row.scores[index]))
+      .sort((a, b) => a.scores[index].scored - b.scores[index].scored)
+      .map(row => {
+        const score = row.scores[index];
+        const name = reportScale ? row.name : studentLabel(row.student);
+        const value = reportScale ? score.text : format(score.scored);
+        return `<li><span>${escape(name)}</span><strong>${escape(value)}</strong></li>`;
+      });
     const span = (name, from, to) => `<i class="${name}" style="left:${pos(from)}%;width:${pos(to) - pos(from)}%"></i>`;
     const counts = new Map();
     for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
@@ -384,7 +667,7 @@ function renderBoxPlots(metrics, rows) {
         <i class="plot-median" style="left:${pos(median)}%"></i>${dots}</div>
       <div class="plot-summary"><span>Min. ${format(values[0])}</span><span>Q1 ${format(q1)}</span>
         <strong>Mediaan ${format(median)}</strong><span>Q3 ${format(q3)}</span><span>Max. ${format(values.at(-1))}</span></div>
-      <details><summary>Alle scores (${values.length})</summary>${values.map(format).join(' · ')}</details>
+      <details><summary>Alle scores (${values.length})</summary><ul>${entries.join('')}</ul></details>
     </section>`;
   }).join('');
 }
@@ -403,7 +686,10 @@ function renderClassChart({ groups, columns, rows, classes, stats, grouped }) {
     }));
     start += categories.length + 1;
   }
-  if (classView === 'boxplot') return renderBoxPlots([...sections, total], rows);
+  if (classView === 'boxplot') {
+    $('chart-bars').innerHTML = boxPlots([...sections, total], rows, chartPercent);
+    return;
+  }
   const selected = choices.find(c => c.key === metric.value) ?? choices[0];
   metric.replaceChildren(...choices.map(c => new Option(c.label, c.key)));
   metric.value = selected.key;
@@ -603,9 +889,12 @@ function render() {
   refreshDisabled(); renderStudents();
   const overview = viewingClass && !!contextKey && !!student && (!!e || !demo);
   $('no-exams').hidden = !contextKey || !!e || overview;
-  $('empty').hidden = !$('no-exams').hidden || (!!e && !!student) || overview;
+  $('council').hidden = !councilMode();
+  document.querySelector('.exam-toolbar').hidden = document.querySelector('footer').hidden = councilMode();
+  $('empty').hidden = councilMode() || !$('no-exams').hidden || (!!e && !!student) || overview;
   $('scoring').hidden = viewingClass || !e || !student;
   $('class-overview').hidden = !overview;
+  if (!overview && !councilMode() && sidebar.hidden) setSidebarVisible(true);
   $('comments').hidden = $('class-controls').hidden = $('class-legend').hidden = !e;
   classContainer.hidden = !e || classView !== 'table';
   $('class-chart').hidden = !e || classView === 'table';
@@ -924,7 +1213,17 @@ for (const [id, fn] of [['direction', loadDirection], ['class', loadClass], ['co
   if (!demo) await fn();
   else if (id === 'class') { filterRoster(); render(); }
 });
-$('students').onclick = event => { const b = event.target.closest('[data-student]'); if (b && !busy && exam()) selectStudent(b.dataset.student); };
+$('students').onclick = event => {
+  const b = event.target.closest('[data-student]');
+  if (!b || busy) return;
+  if (councilMode()) {
+    if (councilView === 'boxplot') $('council-view-chart').click();
+    for (const previous of $('council-results').querySelectorAll('.selected')) previous.classList.remove('selected');
+    const row = $((councilView === 'chart' ? 'bar-' : 'council-') + b.dataset.student);
+    row.classList.add('selected');
+    row.scrollIntoView({ block: 'center', inline: 'nearest' });
+  } else if (exam()) selectStudent(b.dataset.student);
+};
 $('search').oninput = renderStudents;
 $('questions').onclick = event => {
   const chip = event.target.closest('[data-deduction]');
