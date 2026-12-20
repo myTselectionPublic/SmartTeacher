@@ -84,6 +84,7 @@ function setConnected(connected) {
   button.title = connected ? 'Verbinding met Smartschool vernieuwen' : 'Verbinden met Smartschool';
   $('connection').textContent = connected ? `${new URL(origin).hostname} · verbonden` : 'Niet verbonden';
 }
+const skoreAccessHint = 'Meld je in Smartschool aan met een leerkrachtaccount dat toegang heeft tot het Skore puntenboek. Open het puntenboek en klik opnieuw op Verbinden.';
 async function rpc(method, args = [], expectedOrigin) {
   try {
     if (!globalThis.chrome?.runtime?.sendMessage) throw new Error('Installeer de extensie in Chrome om met Smartschool te verbinden.');
@@ -94,6 +95,12 @@ async function rpc(method, args = [], expectedOrigin) {
     return result.result;
   } catch (error) {
     setConnected(false);
+    if (['getSessionUser', 'getNavigation', 'init'].includes(method)) {
+      if (/failed to fetch/i.test(error.message))
+        throw new Error(`Kan geen verbinding maken met Smartschool. Controleer je internetverbinding. ${skoreAccessHint}`);
+      if (/HTTP (401|403)\b|sessie|weigerde de aanvraag/i.test(error.message))
+        throw new Error(`${error.message} ${skoreAccessHint}`);
+    }
     throw error;
   }
 }
@@ -134,13 +141,13 @@ async function connect() {
   teacher = await rpc('getSessionUser');
   if (!(Number(teacher) > 0)) {
     $('connection').textContent = 'Niet verbonden';
-    throw new Error('Je bent niet aangemeld als Skore-gebruiker.');
+    throw new Error(skoreAccessHint);
   }
   const nav = await rpc('getNavigation', [teacher, 0]);
   options = navigationOptions(nav); workyear = nav.currentWorkyear;
   if (!options.length) {
     $('connection').textContent = 'Niet verbonden';
-    throw new Error('Geen puntenboeken gevonden voor deze gebruiker. Open Skore en controleer je rechten.');
+    throw new Error(`Geen puntenboeken gevonden voor deze gebruiker. ${skoreAccessHint}`);
   }
   setConnected(true);
   const directions = [...new Map(options.map(o => [`${o.modelID}:${o.groupID}`, { id: `${o.modelID}:${o.groupID}`, name: `${o.year} / ${o.direction}` }])).values()];

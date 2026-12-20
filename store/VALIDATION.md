@@ -15,7 +15,9 @@ Verified locally on 19 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and
 
 Artifact: `SmartTeacher.zip`
 
-SHA-256: `5dfce988c935f741b0214c978cb7db5c570ddd9816606571b8abde255b0ad7cf`
+SHA-256: `7841fdc811bde28619f538ea0906c989bdd61fb3f9d4d608538cdb79e2070ad5`
+
+Rebuilt on 20 December 2026 after updating the teacher account and Skore access message. All 32 unit tests, the browser suite and unpacked extension tests passed, including an intercepted failed fetch, session expiry and reconnection. Verified all 18 packaged files against the working tree.
 
 Repackaging can change ZIP metadata and therefore the archive hash; rerun verification and update this record after rebuilding.
 

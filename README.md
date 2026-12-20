@@ -1,5 +1,5 @@
 # SmartTeacher
-Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Smartschool-klassen. Laat toe om heel eenvoudig en snel de punten in te voeren van de verschillende onderdelen (en desgewenst per subcategorie) van een examen. Door gebruik te maken van sneltoetsen is het eenvoudig om de punten per vraag in te geven of de fouten per onderdeel te verminderen van het totaal. 
+Onafhankelijke Chrome-extensie voor leerkrachten die examens nakijken bij hun Smartschool-klassen. Laat toe om heel eenvoudig en snel de punten in te voeren van de verschillende onderdelen van een examen (en desgewenst per subcategorie). Door gebruik te maken van sneltoetsen is het eenvoudig om de punten per vraag in te geven of de fouten per onderdeel te verminderen van het totaal. 
 
 Ga naar [toepassingen](#belangrijkste-toepassingen), [installatie](#installeren-en-gebruiken), [gebruiksscenario's](#gebruiksscenarios), [alle functionaliteiten](#functionaliteiten-in-detail), [privacy](#opslag-privacy-en-verwijderen), [updates](#updates-en-overstappen-naar-de-web-store) of [ontwikkeling](#ontwikkelen-controleren-en-verpakken).
 

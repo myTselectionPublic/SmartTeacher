@@ -50,12 +50,13 @@ try {
   await waitTitle('Geen Smartschool-tab');
   const school = await browser.newPage();
   await school.setRequestInterception(true);
-  let expired = false;
+  let expired = false, failFetch = false;
   const writes = [];
   let feedback = '', reportOpen = true;
   school.on('request', request => {
     if (request.isNavigationRequest()) return request.respond({ contentType: 'text/html', body: '<title>Test</title>' });
     const method = new URLSearchParams(request.postData()).get('rpc_method');
+    if (failFetch && method === 'getSessionUser') return request.abort('failed');
     const args = JSON.parse(new URLSearchParams(request.postData()).get('rpc_params'));
     if (method === 'saveEvaluation' || method === 'saveGrade') writes.push({ method, args });
     if (method === 'saveType') {
@@ -101,9 +102,18 @@ try {
   await workspace.goto(appUrl.split('?')[0]);
   await workspace.click('#connect');
   await checkRoster();
+  failFetch = true;
+  await workspace.click('#connect');
+  await workspace.waitForSelector('#notice.error', { timeout: 5000 });
+  const failure = await workspace.$eval('#notice.error', el => el.textContent);
+  assert.match(failure, /internetverbinding.*leerkrachtaccount.*Skore puntenboek.*Verbinden/);
+  assert.doesNotMatch(failure, /Failed to fetch/);
+  await workspace.click('#notice.error button');
+  failFetch = false;
   expired = true;
   await workspace.click('#connect');
   await workspace.waitForSelector('#notice.error', { timeout: 5000 });
+  assert.match(await workspace.$eval('#notice.error', el => el.textContent), /sessie.*leerkrachtaccount.*Skore puntenboek/);
   assert.equal(await workspace.$eval('#connect', el => el.textContent), 'Verbinden');
   assert.equal(await workspace.$eval('#connect svg', el => el.getBoundingClientRect().width), 0);
   expired = false;
