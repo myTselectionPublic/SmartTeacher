@@ -1,5 +1,7 @@
 export const KEY_SCORES = Object.freeze({ h: 0.5, j: 1, k: 1.5, l: 2, m: 2.5, 'ù': 3, n: 0 });
 export const uid = () => crypto.randomUUID();
+const averageFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1, useGrouping: false });
+export const roundedAverage = value => value == null ? null : Number(averageFormat.format(value));
 export const fmt = value => Number(value).toLocaleString('nl-BE', { maximumFractionDigits: 4 });
 export function plainText(html) {
   if (typeof DOMParser !== 'undefined') return new DOMParser().parseFromString(String(html), 'text/html').body.textContent.trim();

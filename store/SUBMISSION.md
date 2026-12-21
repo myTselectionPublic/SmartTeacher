@@ -1,4 +1,4 @@
-# SmartTeacher 2.0.0 — Chrome Web Store submission
+# SmartTeacher 2.1.0 — Chrome Web Store submission
 
 This is the copy-and-paste submission kit. It does not publish the extension or deploy a website. Upload `SmartTeacher.zip`, not the repository or a ZIP of the whole folder.
 
@@ -33,7 +33,7 @@ SmartTeacher is een onafhankelijke extensie en is niet verbonden aan of goedgeke
 
 ## Assets to upload
 
-Extract `dist/SmartTeacher-2.0.0-store-kit.zip` first. Use the existing SmartTeacher listing and check that the dashboard version is lower than 2.0.0. Upload the inner `SmartTeacher.zip` as the extension. Replace the listing graphics separately in the order below. Use the Dutch summary and description above. Keep the verification record private.
+Extract `dist/SmartTeacher-2.1.0-store-kit.zip` first. Use the existing SmartTeacher listing and check that the dashboard version is lower than 2.1.0. Upload the inner `SmartTeacher.zip` as the extension. Replace the listing graphics separately in the order below. Use the Dutch summary and description above. Keep the verification record private.
 
 | Field | File | Size |
 | --- | --- | --- |
@@ -48,9 +48,9 @@ Extract `dist/SmartTeacher-2.0.0-store-kit.zip` first. Use the existing SmartTea
 
 The original promotional artwork uses the extension icon, shortcut keys, a scored report and a feedback bubble. Screenshots show the actual interface in a fresh browser profile with fictional demo pupils, scores entered by keyboard and simulated school responses. Capture runs locally at 1600×1000 and 0.8 device scale. No school login, real pupil data or publishing action is involved. Rebuild with `npm run store:assets`.
 
-### Wat is er nieuw in 2.0.0?
+### Wat is er nieuw in 2.1.0?
 
-Voer punten of fouten in met het toetsenbord. Maak vakcommentaar met de voornaam en deelscores van elke leerling. Controleer je evaluaties en commentaren voordat je ze in Smartschool opslaat. Vergelijk de resultaten van een klas in een tabel, grafiek of boxplot. Via **Vak → Alle** bekijk je de resultaten voor alle vakken en download je de tabel als Excel of PDF.
+Via **Vak → Alle** kies je per klas welke vakken en categorieën je ziet. Je selectie geldt ook voor grafieken, boxplots en de export naar Excel of PDF. Gemiddelden verschijnen met maximaal één decimaal.
 
 ## Privacy practices — ready-to-paste answers
 
@@ -79,7 +79,7 @@ Voer punten of fouten in met het toetsenbord. Maak vakcommentaar met de voornaam
 3. Use “Vragen instellen” to inspect sections and the “Telwijze” selector; cancel to preserve the demo. For a separate trial choose “+ Nieuwe evaluaties”, add a section, select “Fouten tellen” and set maximum 10. Save the exam, then type 1,25 and Enter: this adds one deduction without advancing. Click a deduction to remove it; Ctrl+Z restores it. Tab or Space completes the section, including full marks when no deductions exist. Questions and deduction sections can coexist.
 4. Use “Klasoverzicht” to inspect “Tabel”, “Grafiek” and “Boxplot”; switch points/percentages and select “Alle” in the chart score picker to compare sections and total.
 5. Open “Vakcommentaar”, create a named template, choose “Alle velden invoegen”, then “Tekst opslaan”. Preview another pupil. Only complete score placeholders may be copied or spoken. The reader starts paused, supports manual previous/next navigation, and requires a local Dutch voice. No text is sent to an online voice.
-6. “Exporteren” offers definition-only JSON, full backup JSON, class overview XLSX, feedback XLSX and detailed CSV. In Vak → Alle, Exporteren downloads the full loaded report tables with averages and medians as XLSX or PDF. Exports are generated on the device. Definition-only exports have no pupil scores.
+6. “Exporteren” offers definition-only JSON, full backup JSON, class overview XLSX, feedback XLSX and detailed CSV. In Vak → Alle, Exporteren downloads the selected subjects and categories from the loaded report tables with averages and medians as XLSX or PDF. Exports are generated on the device. Definition-only exports have no pupil scores.
 7. Open “Privacy en gegevens verwijderen” in the roster sidebar to inspect the bundled privacy policy.
 8. Live integration requires a teacher account with Skore access on a Smartschool school subdomain. The extension reuses that tab's existing login, reads the roster, evaluation headings and available pupil scores, and offers confirmed submission of new evaluations, completed marks and subject comments from Klasoverzicht. The demo does not validate live school integration. If full authenticated access is required by review, the publisher must arrange an authorized test environment with synthetic data; a real pupil account or personal school credentials must not be shared.
 

@@ -1,3 +1,4 @@
+import { roundedAverage } from './core.js';
 import { KEY_SCORES, uid, fmt, sectionCategories, navigationOptions, studentsFromInit, reportOptions, newExam, examFromEvaluations, questions, scoringItems, recordMistakes, removeMistake, sectionTotals, categoryTotals, examTotals, classStats, setScore, validateExam, csvExport } from './core.js';
 
 import { initComments } from './comments.js';
@@ -352,56 +353,65 @@ async function loadCouncilResults() {
       if (!target) throw new Error('Geen rapport beschikbaar voor deze klas.');
       const data = await rpc('councilDetail', [classID, lvsID, target.id, target.kind, target.flag], origin);
       if (!data.pupils.length) throw new Error('Geen leerlingen gevonden in dit rapport.');
-      const groups = [];
-      for (const column of data.columns) {
-        if (groups.at(-1)?.course !== column.course) groups.push({ ...column, span: 0 });
-        groups.at(-1).span++;
-      }
       const chartRows = councilScores(data, classID);
       data.summaries = ['Gemiddelde', 'Mediaan'].map((name, i) => {
         const scores = data.summaries.find(row => row.name === name)?.scores ?? {};
         data.columns.forEach(({ key }, index) => {
-          if (scores[key]?.text) return;
+          if (scores[key]?.text) {
+            if (!i) scores[key].text = scores[key].text.replace(/^(\d+(?:[.,]\d+)?)(\s*%?)$/, (_, n, suffix) =>
+              fmt(roundedAverage(Number(n.replace(',', '.')))) + suffix);
+            return;
+          }
           const stats = classStats(chartRows.map(row => row.scores[index]));
-          const value = i ? stats.median : stats.average;
+          const value = i ? stats.median : roundedAverage(stats.average);
           scores[key] = { text: value == null ? '—' : fmt(value) };
         });
         return { name, scores };
       });
-      const cells = row => data.columns.map(({ key, course }, index) => {
-        const value = row.scores[key];
-        const start = course !== data.columns[index - 1]?.course;
-        return `<td class="${start ? 'subject-start' : ''}${value?.low ? ' below-half' : ''}">${escape(value?.text || '—')}</td>`;
-      }).join('');
-      const rows = data.pupils.map(pupil => {
-        const id = `pupil_${pupil.uid}_${classID}`;
-        students.push({ id, name: pupil.name, classID, className });
-        return `<tr id="council-${escape(id)}"><th scope="row"><span>${escape(pupil.name)}</span></th>${cells(pupil)}</tr>`;
-      });
-      section.insertAdjacentHTML('beforeend', `<div class="class-scroll wide" tabindex="0">
-        <table aria-label="${escape(className + ' · ' + report.name)}">
-          <thead><tr><th rowspan="2">Leerling</th>${groups.map(g => `<th scope="colgroup" colspan="${g.span}">${escape(g.title)}</th>`).join('')}</tr>
-          <tr>${data.columns.map(c => `<th scope="col">${escape(c.name)}</th>`).join('')}</tr></thead>
-          <tbody>${rows.join('')}</tbody>
-          <tfoot>${data.summaries.map(row => `<tr><th scope="row">${escape(row.name)}</th>${cells(row)}</tr>`).join('')}</tfoot>
-        </table></div>`);
-      if (groups.length > 3) {
-        const jump = document.createElement('select');
-        jump.setAttribute('aria-label', 'Ga naar vak in ' + className);
-        jump.append(new Option('Ga naar vak…', ''), ...groups.map((g, i) => new Option(g.title, String(i))));
-        jump.onchange = () => {
-          const scroll = section.querySelector('.class-scroll');
-          const header = section.querySelectorAll('th[scope="colgroup"]')[Number(jump.value)];
-          scroll.scrollLeft += header.getBoundingClientRect().left - section.querySelector('th[rowspan]').getBoundingClientRect().right;
-        };
-        const toolbar = document.createElement('div');
-        toolbar.className = 'class-heading';
-        section.prepend(toolbar);
-        toolbar.append(heading, jump);
+      for (const pupil of data.pupils) {
+        students.push({ id: `pupil_${pupil.uid}_${classID}`, name: pupil.name, classID, className });
       }
-      entry.updateView = councilChart(section, data, classID, chartRows);
-      entry.updateView();
-      entry.table = { ...data, groups, className };
+      const toolbar = document.createElement('div'), content = document.createElement('div');
+      const filter = document.createElement('button');
+      filter.className = 'filter-council';
+      filter.setAttribute('aria-haspopup', 'dialog');
+      filter.setAttribute('aria-controls', 'council-filter');
+      toolbar.className = 'class-heading';
+      toolbar.append(heading, filter);
+      section.append(toolbar, content);
+      function showColumns(columns) {
+        const previous = content.querySelector('.council-chart select')?.selectedOptions[0];
+        content.replaceChildren();
+        filter.textContent = 'Vakken en categorieën' + (columns.length === data.columns.length ? '' : ` (${columns.length}/${data.columns.length})`);
+        filter.classList.toggle('primary', columns.length !== data.columns.length);
+        const groups = [];
+        for (const column of columns) {
+          if (groups.at(-1)?.course !== column.course) groups.push({ ...column, span: 0 });
+          groups.at(-1).span++;
+        }
+        const cells = row => columns.map(({ key, course }, index) => {
+          const value = row.scores[key];
+          const start = course !== columns[index - 1]?.course;
+          return `<td class="${start ? 'subject-start' : ''}${value?.low ? ' below-half' : ''}">${escape(value?.text || '—')}</td>`;
+        }).join('');
+        const rows = data.pupils.map(pupil => {
+          const id = `pupil_${pupil.uid}_${classID}`;
+          return `<tr id="council-${escape(id)}"><th scope="row"><span>${escape(pupil.name)}</span></th>${cells(pupil)}</tr>`;
+        });
+        content.insertAdjacentHTML('beforeend', `<div class="class-scroll wide" tabindex="0">
+          <table aria-label="${escape(className + ' · ' + report.name)}">
+            <thead><tr><th rowspan="2">Leerling</th>${groups.map(g => `<th scope="colgroup" colspan="${g.span}">${escape(g.title)}</th>`).join('')}</tr>
+            <tr>${columns.map(c => `<th scope="col">${escape(c.name)}</th>`).join('')}</tr></thead>
+            <tbody>${rows.join('')}</tbody>
+            <tfoot>${data.summaries.map(row => `<tr><th scope="row">${escape(row.name)}</th>${cells(row)}</tr>`).join('')}</tfoot>
+          </table></div>`);
+        entry.table = { ...data, columns, groups, className };
+        const visibleScores = columns === data.columns ? chartRows : councilScores(entry.table, classID);
+        entry.updateView = councilChart(content, entry.table, visibleScores, previous);
+        entry.updateView();
+      }
+      filter.onclick = () => chooseCouncilColumns(data.columns, entry.table, showColumns);
+      showColumns(data.columns);
     } catch (error) {
       const warning = document.createElement('p');
       warning.textContent = error.message;
@@ -414,6 +424,78 @@ async function loadCouncilResults() {
   pinCouncilHeaders();
 }
 $('council-refresh').onclick = () => run(loadCouncil);
+function councilType(name) {
+  return name.replace(/\s+tot\.?$/i, '').trim();
+}
+function chooseCouncilColumns(columns, table, apply) {
+  const dialog = $('council-filter'), subjects = $('filter-subjects'), types = $('filter-types');
+  $('filter-title').textContent = 'Vakken en categorieën · ' + table.className;
+  const selected = new Set(table.columns);
+  const groups = new Map(), categories = new Map(), checks = [];
+  function group(map, key, column) {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(column);
+  }
+  for (const column of columns) {
+    group(groups, column.course, column);
+    group(categories, councilType(column.name), column);
+  }
+  function update() {
+    for (const { input, items } of checks) {
+      const count = items.filter(column => selected.has(column)).length;
+      input.checked = count === items.length;
+      input.indeterminate = count > 0 && count < items.length;
+    }
+    $('filter-count').textContent = selected.size ? `${selected.size} van ${columns.length} kolommen` : 'Selecteer minstens één kolom.';
+    $('filter-apply').disabled = !selected.size;
+  }
+  function toggle(items, on) {
+    for (const item of items) {
+      if (on) selected.add(item);
+      else selected.delete(item);
+    }
+    update();
+  }
+  function checkbox(parent, text, items) {
+    const label = document.createElement('label'), input = document.createElement('input');
+    input.type = 'checkbox';
+    input.onchange = () => toggle(items, input.checked);
+    checks.push({ input, items });
+    label.append(input, text);
+    parent.append(label);
+  }
+  for (const [type, items] of categories) {
+    if (!type || new Set(items.map(item => item.course)).size < 2) continue;
+    if (!types.childElementCount) types.append('Voor alle vakken');
+    checkbox(types, type, items);
+  }
+  for (const items of groups.values()) {
+    const row = document.createElement('div'), options = document.createElement('div');
+    row.className = 'filter-subject';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', items[0].title);
+    checkbox(row, items[0].title, items);
+    options.className = 'filter-options';
+    items.forEach((column, i) => checkbox(options, column.name || 'Kolom ' + (i + 1), [column]));
+    row.append(options);
+    subjects.append(row);
+  }
+  $('filter-all').onclick = () => toggle(columns, true);
+  $('filter-none').onclick = () => toggle(columns, false);
+  dialog.returnValue = '';
+  dialog.onclose = () => {
+    types.replaceChildren();
+    subjects.replaceChildren();
+    $('filter-all').onclick = $('filter-none').onclick = dialog.onclose = null;
+    if (dialog.returnValue === 'apply' && selected.size) {
+      apply(columns.filter(column => selected.has(column)));
+      pinCouncilHeaders();
+    }
+  };
+  update();
+  dialog.showModal();
+  subjects.scrollTop = 0;
+}
 const councilDialog = $('council-export-dialog');
 $('council-export').onclick = () => {
   const loaded = councilClasses.filter(c => c.table).map(c => c.className);
@@ -583,16 +665,15 @@ function councilScores({ columns, pupils }, classID) {
     })
   }));
 }
-function councilChart(section, { columns }, classID, rows) {
+function councilChart(section, { columns }, rows, previous) {
   const table = section.querySelector('.class-scroll');
-  const jump = section.querySelector('select');
   const chart = document.createElement('div');
   chart.className = 'council-chart';
   chart.innerHTML = '<div class="chart-heading"><label>Score<select></select></label><span class="muted"></span></div><div></div>';
   section.append(chart);
   const select = chart.querySelector('select'), info = chart.querySelector('span'), body = chart.lastElementChild;
   const metrics = columns.map(({ title, name }, index) => ({
-    index, label: [title, name].filter(Boolean).join(' › '), type: name.replace(/\s+tot\.?$/i, '').trim()
+    index, label: [title, name].filter(Boolean).join(' › '), type: councilType(name)
   }));
   select.add(new Option('Alle', 'all'));
   const types = new Set(metrics.map(m => m.type).filter(Boolean));
@@ -600,7 +681,14 @@ function councilChart(section, { columns }, classID, rows) {
     const count = metrics.filter(m => m.type === type).length;
     if (count > 1 && count < metrics.length) select.add(new Option('Alle vakken · ' + type, 'type:' + type));
   }
-  for (const m of metrics) select.add(new Option(m.label, String(m.index)));
+  if (previous?.value.startsWith('type:') && [...select.options].some(o => o.value === previous.value))
+    select.value = previous.value;
+  for (const m of metrics) {
+    const option = new Option(m.label, String(m.index));
+    option.dataset.key = columns[m.index].key;
+    select.add(option);
+    if (previous?.dataset.key === option.dataset.key) option.selected = true;
+  }
   function draw() {
     const shown = metrics.filter(m => select.value === 'all' || select.value === 'type:' + m.type || select.value === String(m.index));
     const single = shown.length === 1;
@@ -610,7 +698,7 @@ function councilChart(section, { columns }, classID, rows) {
       if (score.answered && score.scored > scale) scale = Math.ceil(score.scored / 10) * 10;
     }
     const stats = single && classStats(rows.map(row => row.scores[shown[0].index]));
-    info.textContent = stats?.count ? `Gemiddelde ${fmt(stats.average)} · Mediaan ${fmt(stats.median)} · ${stats.count} scores`
+    info.textContent = stats?.count ? `Gemiddelde ${fmt(roundedAverage(stats.average))} · Mediaan ${fmt(stats.median)} · ${stats.count} scores`
       : councilView === 'boxplot' ? 'Scoreverdeling per vak' : 'Rapportcijfers per leerling';
     if (councilView === 'boxplot') {
       info.textContent += ' · De blauwe rechthoek toont de middelste 50%, de donkere lijn de mediaan en de oranje stippen de uitschieters.';
@@ -635,7 +723,6 @@ function councilChart(section, { columns }, classID, rows) {
   return () => {
     chart.hidden = councilView === 'table';
     table.hidden = !chart.hidden;
-    if (jump) jump.hidden = table.hidden;
     if (!chart.hidden) draw();
   };
 }
@@ -701,7 +788,7 @@ function renderClassChart({ groups, columns, rows, classes, stats, grouped }) {
     return chartPercent ? percentFormat.format(100 * value / max) + '%' + mark : fmt(value) + mark + ' / ' + fmt(max);
   };
   $('chart-stats').innerHTML = `
-    <span>Gemiddelde${all ? ' (totaal)' : ''}<strong>${ratio(stat.average, maximum)}</strong></span>
+    <span>Gemiddelde${all ? ' (totaal)' : ''}<strong>${ratio(chartPercent ? stat.average : roundedAverage(stat.average), maximum)}</strong></span>
     <span>Mediaan${all ? ' (totaal)' : ''}<strong>${ratio(stat.median, maximum)}</strong></span>
     <span>Volledig nagekeken<strong>${stat.count} / ${rows.length}</strong></span>`;
   const bar = (row, metric) => {
@@ -733,7 +820,7 @@ function renderClassOverview() {
   $('show-categories').closest('label').hidden = $('class-legend').hidden = boxplot;
   if (classView !== 'table') return renderClassChart(data);
   const statRow = (label, key) => `<tr><th scope="row">${label}</th>${stats.map(s =>
-    `<td>${s.count ? fmt(s[key]) : '—'}</td>`).join('')}</tr>`;
+    `<td>${s.count ? fmt(key === 'average' ? roundedAverage(s[key]) : s[key]) : '—'}</td>`).join('')}</tr>`;
   $('class-results').innerHTML = `
     <colgroup></colgroup>${groups.map(({ categories }) => `<colgroup span="${categories.length + 1}"></colgroup>`).join('')}<colgroup></colgroup>
     <thead><tr><th rowspan="${detailed ? 2 : 1}" scope="col">Leerling</th>

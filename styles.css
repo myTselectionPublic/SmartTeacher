@@ -161,7 +161,21 @@ main:has(#council:not([hidden])){max-width:none;padding-inline:14px}
 .council-chart .chart-heading select{width:100%}
 #council-results .class-heading{margin-bottom:10px}
 #council h2{margin:0}
-#council-results .class-heading select{width:min(245px,100%)}
+#council-filter{max-width:760px;padding:0}
+#council-filter form{display:flex;flex-direction:column;max-height:88dvh;padding:20px;gap:14px}
+#council-filter :is(.dialog-heading,.dialog-actions){margin:0}
+#council-filter .dialog-actions{align-items:center;flex-wrap:wrap;padding-top:12px}
+#filter-count{margin-right:auto;font-size:13px;color:var(--accent)}
+.filter-actions,#filter-types,.filter-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+#filter-types:empty{display:none}
+#council-filter label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;overflow-wrap:anywhere}
+#council-filter input{width:17px;height:17px;flex:none;margin:0;accent-color:var(--accent)}
+#filter-subjects{overflow:auto;min-height:80px;border:1px solid var(--border);border-radius:8px}
+.filter-subject{display:grid;grid-template-columns:35% 1fr;gap:12px;padding:12px;background:#f6faff}
+.filter-subject+.filter-subject{border-top:1px solid var(--border)}
+.filter-subject>label{color:#164873}
+.filter-options label{font-weight:400}
+@media(max-width:550px){.filter-subject{grid-template-columns:1fr}.filter-options{padding-left:25px}}
 #council .subject-start{border-left:1px solid var(--border)}
 #council table{width:100%;border-spacing:0;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;background:white}
 #council :is(td,th){padding:7px 4px;border-bottom:1px solid #e0e7ef;min-width:38px;white-space:nowrap}

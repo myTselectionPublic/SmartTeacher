@@ -1,4 +1,4 @@
-import { fmt, previewComment, selectedComment } from './core.js';
+import { fmt, roundedAverage, previewComment, selectedComment } from './core.js';
 
 // Uncompressed ZIP entries keep the downloadable workbook entirely local.
 function zip(files) {
@@ -136,7 +136,8 @@ export function classWorkbook({ detailed, groups, columns, rows, classes, stats,
   for (const [label, key, fn] of [['Gemiddelde','average','AVERAGE'], ['Mediaan','median','MEDIAN']]) {
     row(23, [[1, label, 7], ...stats.map((s, i) => {
       const col = column(i + 2), range = `${col}${frozen + 1}:${col}${end}`;
-      return [i + 2, s[key] ?? '—', 6, `ROUND(${fn}(${range}),4)`];
+      const average = key === 'average';
+      return [i + 2, (average ? roundedAverage(s[key]) : s[key]) ?? '—', 6, `ROUND(${fn}(${range}),${average ? 1 : 4})`];
     })]);
   }
   row(23, [[1, 'Volledig nagekeken', 7], ...stats.map((s, i) => [i + 2, `${s.count} / ${rows.length}`, 6])]);

@@ -199,7 +199,11 @@ Klik op het pictogram links van **Klasoverzicht** om de leerlingenlijst in of ui
 
 ### Alle vakken uit Skore klassenraad
 
-Klik op **Exporteren** naast **Vernieuwen** voor de volledige tabel van het gekozen rapport. Ook vanuit Grafiek of Boxplot bevat het bestand alle kolommen van de geladen klassen. Controleer in het venster welke klassen beschikbaar zijn. **Excel** maakt een werkblad per klas met vaste koppen en leerlingnamen. **PDF** gebruikt liggende A3-pagina’s met herhaalde koppen en namen. De PDF bevat afbeeldingen van de tabel. Gebruik Excel om gegevens te kopiëren of te bewerken.
+Gemiddelden verschijnen met maximaal één decimaal. Klik naast de klasnaam op **Vakken en categorieën**. Standaard zijn alle vakken en categorieën aangevinkt. Vink een vak uit om alle kolommen van dat vak te verbergen. Je kunt ook per vak kiezen welke categorieën je ziet, bijvoorbeeld alleen DW bij Wiskunde en zowel DW als ST bij Latijn. Met **Voor alle vakken** wissel je een gedeelde categorie in één keer voor de hele klas.
+
+Kies **Toepassen** om de tabel, grafiek en boxplot bij te werken. Er moet minstens één kolom geselecteerd blijven. Met **Alles selecteren** en **Toepassen** herstel je alle kolommen. De keuze geldt per klas totdat je het rapport opnieuw laadt of van rapport of klas wisselt.
+
+Klik op **Exporteren** naast **Vernieuwen** om de tabel met de geselecteerde vakken en categorieën te downloaden. De afzonderlijke keuze bij **Score** in de grafiek of boxplot beperkt de export niet. Controleer in het venster welke klassen beschikbaar zijn. **Excel** maakt een werkblad per klas met vaste koppen en leerlingnamen. **PDF** gebruikt liggende A3-pagina’s met herhaalde koppen en namen. De PDF bevat afbeeldingen van de tabel. Gebruik Excel om gegevens te kopiëren of te bewerken.
 
 Beide bestanden behouden de vakgroepen, rode scores, het gemiddelde en de mediaan. Ontbrekende klasstatistieken worden per kolom berekend uit de beschikbare cijfers. Bewaar deze bestanden met leerlinggegevens op een veilige plek.
 
@@ -213,7 +217,7 @@ Als het ophalen van de rapportlijst mislukt, blijven eerder geladen rapporten se
 
 Kies bij **Vak** de optie **Alle** en selecteer het gewenste rapport. SmartTeacher toont per klas de vakken, deelresultaten en totalen uit het klasoverzicht van Skore klassenraad. De beschikbare kolommen hangen af van het rapport. Gemiddelde, mediaan en rode markeringen komen uit Smartschool. Kies bij **Klas** één klas of **Alle** voor de volledige groep. Ontbreekt het rapport of de toegang voor een klas, dan verschijnt bij die klas een melding.
 
-Gebruik **Ga naar vak** bij brede tabellen of selecteer een leerling links om de juiste rij te vinden. Met **Vernieuwen** laad je de rapporten opnieuw. Deze weergave is alleen-lezen en bewaart geen rapportgegevens in je lokale examens. Kies een afzonderlijk vak om verder na te kijken.
+Selecteer een leerling links om de juiste rij te vinden. Met **Vernieuwen** laad je de rapporten opnieuw. Deze weergave is alleen-lezen en bewaart geen rapportgegevens in je lokale examens. Kies een afzonderlijk vak om verder na te kijken.
 
 ### Examens beheren en opbouwen
 
@@ -353,7 +357,7 @@ npm run release:verify
 .\tools\package-store.ps1
 ```
 
-In `dist/SmartTeacher-2.0.0-store-kit.zip` staan de extensie, vijf schermafbeeldingen met fictieve gegevens, het pictogram, twee promotieafbeeldingen en de publicatiedocumenten. Pak de bundel uit en upload alleen `SmartTeacher.zip` als extensie. Voeg de afbeeldingen apart toe aan de winkelvermelding.
+In `dist/SmartTeacher-2.1.0-store-kit.zip` staan de extensie, vijf schermafbeeldingen met fictieve gegevens, het pictogram, twee promotieafbeeldingen en de publicatiedocumenten. Pak de bundel uit en upload alleen `SmartTeacher.zip` als extensie. Voeg de afbeeldingen apart toe aan de winkelvermelding.
 
 Optioneel: stel `PUPPETEER_MODULE` in op een bestaande installatie en `BROWSER_PATH` op een geschikte Chromium-/Edge-browser. Voor een bestaande browser kun je vóór installatie `$env:PUPPETEER_SKIP_DOWNLOAD='true'` instellen. Browsertests gebruiken fictieve gegevens of onderschepte antwoorden; echte schooltoegang moet afzonderlijk worden gecontroleerd.
 

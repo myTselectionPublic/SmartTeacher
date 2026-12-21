@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SmartTeacher",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Werkt enkel voor leerkrachten! Voer snel punten in, bewaar vakcommentaren in Smartschool en exporteer het klasoverzicht.",
   "minimum_chrome_version": "120",
   "permissions": ["scripting", "storage"],

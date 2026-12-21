@@ -210,6 +210,25 @@
     </button>
     <input id="import" type="file" accept=".json,application/json" hidden>
   </dialog>
+  <dialog id="council-filter" aria-labelledby="filter-title">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2 id="filter-title">Vakken en categorieën</h2>
+        <button aria-label="Sluiten" autofocus>✕</button>
+      </div>
+      <div class="filter-actions">
+        <button type="button" id="filter-all">Alles selecteren</button>
+        <button type="button" id="filter-none">Alles wissen</button>
+      </div>
+      <div id="filter-types"></div>
+      <div id="filter-subjects"></div>
+      <div class="dialog-actions">
+        <span id="filter-count" role="status"></span>
+        <button>Annuleren</button>
+        <button class="primary" id="filter-apply" value="apply">Toepassen</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="council-export-dialog" aria-labelledby="council-export-title">
     <form method="dialog">
       <div class="dialog-heading">
@@ -217,7 +236,7 @@
         <button aria-label="Sluiten" autofocus>✕</button>
       </div>
       <p id="council-export-scope"></p>
-      <p>De volledige tabel met alle vakken, leerlingen, klasgemiddelden en medianen.</p>
+      <p>De tabel met de geselecteerde vakken en categorieën, alle leerlingen, klasgemiddelden en medianen.</p>
       <button class="export-option" value="excel">
         <strong>Excel</strong><span>XLSX</span>
         <small>Een werkblad per klas met vaste kolomkoppen en leerlingnamen.</small>

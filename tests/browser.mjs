@@ -524,8 +524,8 @@ try {
   await scaled.click('#show-class');
   const graded = await results();
   assert.deepEqual(graded[0], ['0,5', '1', '0', '0', '0', '0', '0', '1']);
-  assert.deepEqual(graded[5], ['0,25', '0,5', '0', '0', '0', '0', '0', '1']);
-  assert.deepEqual(graded[6], graded[5]);
+  assert.deepEqual(graded[5], ['0,3', '0,5', '0', '0', '0', '0', '0', '1']);
+  assert.deepEqual(graded[6], ['0,25', '0,5', '0', '0', '0', '0', '0', '1']);
   assert.deepEqual(graded[7], ['2 / 5', '2 / 5', ...Array(6).fill('1 / 5')]);
   await scaled.click('#comments');
   await scaled.type('#comment-name', 'Resultaat');
@@ -759,12 +759,12 @@ try {
         const [cls, lvsID, report] = params;
         if (lvsID !== '9' + cls) throw new Error('Wrong class');
         result = { columns: Array.from({ length: 30 }, (_, i) => ({
-          course: String(Math.min(i, 28) + 5), key: (i + 5) + '_1', title: 'Vak ' + Math.min(i, 28), name: i === 1 ? 'ST' : 'DW'
+          course: String(Math.min(i, 28) + 5), key: (i + 5) + '_1', title: 'Vak ' + Math.min(i, 28), name: i === 1 || i === 29 ? 'ST' : 'DW'
         })),
           pupils: Array.from({ length: 32 }, (_, i) => ({ uid: cls + i, name: 'Voorbeeldleerling met dubbele familienaam ' + i,
             scores: { '5_1': { text: report === '6' ? '72' : '83' },
               '6_1': { text: ['0', '72,5', '—'][i] ?? '-', low: i === 0 } } })),
-          summaries: [{ name: 'Gemiddelde', scores: { '5_1': { text: '71,9' } } }] };
+          summaries: [{ name: 'Gemiddelde', scores: { '5_1': { text: '71,94' } } }] };
       } else if (method === 'getReportsResults') {
         result = { length: 255, cells: [{ r: 'pupil_1_1', p: [1, 6], v: 'Eerdere tekst' }, { r: 'pupil_2_2', p: [1, 6], v: '' }] };
       } else if (method === 'saveType') {
@@ -877,12 +877,12 @@ try {
   assert.equal(await connected.$$eval('.council-chart .chart-pupil', els => els.length), 32);
   assert.equal(await connected.$eval('.chart-pupil .chart-row strong', el => el.textContent), '83');
   await connected.select('.council-chart select', 'type:DW');
-  assert.equal(await connected.$eval('.council-chart .chart-pupil', el => el.querySelectorAll('.chart-row').length), 29);
+  assert.equal(await connected.$eval('.council-chart .chart-pupil', el => el.querySelectorAll('.chart-row').length), 28);
   await connected.select('.council-chart select', '1');
   const filtered = await councilFile('excel', 'council-single.xlsx');
   assert.ok(!filtered.includes('sheet2.xml') && filtered.includes('Vak 28') && filtered.includes('ST2'));
   assert.equal(await connected.$eval('.council-chart .below-half strong', el => el.textContent), '0');
-  assert.match(await connected.$eval('.council-chart .chart-heading', el => el.textContent), /Mediaan 36,25 · 2 scores/);
+  assert.match(await connected.$eval('.council-chart .chart-heading', el => el.textContent), /Gemiddelde 36,3 · Mediaan 36,25 · 2 scores/);
   await connected.click('#council-view-boxplot');
   assert.equal(await connected.$eval('.council-chart .plot-summary strong', el => el.textContent), 'Mediaan 36,25');
   await connected.click('.council-chart summary');
@@ -896,8 +896,43 @@ try {
   await connected.click('#students button');
   assert.ok(await connected.$('.council-chart .chart-pupil.selected'));
   await connected.click('#council-view-table');
-  await connected.select('#council-results select', '28');
-  assert.ok(await connected.$eval('#council-results .class-scroll', el => el.scrollLeft > 0));
+  const filterButton = '.filter-council';
+  const applyFilter = async () => {
+    await connected.click('#filter-apply');
+    await connected.waitForSelector('#filter-subjects:empty');
+  };
+  await connected.click(filterButton);
+  assert.equal(await connected.$$eval('.filter-subject>label input:checked', els => els.length), 29);
+  assert.equal(await connected.$$eval('.filter-options input:checked', els => els.length), 30);
+  await connected.click('#filter-types input');
+  assert.ok(await connected.$eval('.filter-subject:last-child>label input', el => el.indeterminate));
+  await connected.click('#filter-none');
+  assert.ok(await connected.$('#filter-apply:disabled'));
+  await connected.click('.filter-subject:nth-child(2)>label input');
+  await connected.$eval('.filter-subject:last-child .filter-options input', el => el.click());
+  await applyFilter();
+  assert.deepEqual(await connected.$$eval('#council th[scope=colgroup]', els => els.map(el => [el.textContent, el.colSpan])),
+    [['Vak 1', 1], ['Vak 28', 1]]);
+  assert.deepEqual(await connected.$$eval('#council th[scope=col]', els => els.map(el => el.textContent)), ['ST', 'DW']);
+  assert.equal(await connected.$eval('#council tfoot td', el => el.textContent), '36,3');
+  await connected.click('#council-view-boxplot');
+  assert.equal(await connected.$$eval('.council-chart .boxplot', els => els.length), 2);
+  await connected.click('#council-view-chart');
+  assert.equal(await connected.$eval('.council-chart select', el => el.options.length), 3);
+  const subset = await councilFile('excel', 'subset.xlsx');
+  assert.ok(subset.includes('Vak 28') && !subset.includes('Vak 0') && subset.includes('<v>36.25</v>'));
+  const subsetPdf = await councilFile('pdf', 'subset.pdf');
+  assert.ok(subsetPdf.includes('/Count 1 '));
+  await connected.click(filterButton);
+  await connected.click('#filter-all');
+  await connected.keyboard.press('Escape');
+  await connected.waitForSelector('#filter-subjects:empty');
+  assert.equal(await connected.$$eval('#council th[scope=col]', els => els.length), 2);
+  await connected.click(filterButton);
+  await connected.click('#filter-all');
+  await applyFilter();
+  await connected.click('#council-view-table');
+  assert.equal(await connected.$$eval('#council th[scope=col]', els => els.length), 30);
   await connected.click('#students button');
   assert.ok(await connected.$('#council tr.selected'));
   await connected.evaluate(() => { window.failList = true; });

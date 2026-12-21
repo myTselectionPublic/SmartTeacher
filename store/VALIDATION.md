@@ -1,6 +1,6 @@
-# SmartTeacher 2.0.0 release verification
+# SmartTeacher 2.1.0 release verification
 
-Verified locally on 20 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and Chrome for Testing 160.0.8195.19 on Windows. The extension runtime has no third-party dependencies. Browser tooling is not packaged.
+Verified locally on 21 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and Chrome for Testing 160.0.8195.19 on Windows. The extension runtime has no third-party dependencies. Browser tooling is not packaged.
 
 | Check | Result |
 | --- | --- |
@@ -15,7 +15,11 @@ Verified locally on 20 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and
 
 Artifact: `SmartTeacher.zip`
 
-SHA-256: `fae505aff4439a3c453875480d58ad330c4b9d5fdfc85e1d2c4554ed10e85d3b`
+SHA-256: `a873e114ae091a6281985147f3de2b4361de858f3fcdef4717d762fd2f07bd8e`
+
+Version 2.1.0 passed all 32 tests and both Chrome suites. Confirmed one-decimal averages in exam and all-subject views, including supplied Smartschool averages, with unchanged median precision.
+
+The 21 December 2026 subject and category filters passed 32 tests and both Chrome suites using fictional school responses. Verified initial selection, bulk changes, partial subjects, cancellation, reset, table summaries, graphs, boxplots and filtered Excel and PDF downloads. Refreshed store screenshots and verified the 19 release files.
 
 The six-step teacher walkthrough passed the 32-test suite and local Chrome layout and anchor checks at 390px and 1280px. The scoring and comment functions reproduced the fictional example with 8.5/10 and 13.5/20 for a total of 22/30. The 19-file ZIP matches the updated sources.
 
