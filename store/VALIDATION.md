@@ -15,7 +15,9 @@ Verified locally on 21 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and
 
 Artifact: `SmartTeacher.zip`
 
-SHA-256: `fd3c78bda982b61db8f58b18004e08c545169f226d9e7a13b23b763f94d24108`
+SHA-256: `52a5a37e898eabaa551a04a0a724b16d5e461d41f10873dd04475700e406f096`
+
+Chrome for Testing loaded the unpacked repository after moving the Pages stylesheet out of the reserved directory. All 32 tests passed, including a root-name check. Local README previews with the relocated CSS passed at 375 and 1280 pixels.
 
 Verified the packaged manifest name and store submission name both match “SmartTeacher for SmartSchool”. All 32 tests passed and the ZIP contains exactly the 19 expected files. Store publication remains separate.
 

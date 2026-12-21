@@ -351,3 +351,5 @@ De werkruimte zit in `app.html`, `app.js` en `styles.css`; berekeningen en valid
 ---
 
 [Terug naar boven](#smartteacher) · [Chrome Web Store](https://chromewebstore.google.com/detail/smartteacher/dkdbphdgfmicbnjhohldalimopkifedb) · [GitHub](https://github.com/myTselectionPublic/SmartTeacher) · [Privacybeleid](privacy.html)
+
+<link rel="icon" href="icons/icon-32.png" type="image/png">

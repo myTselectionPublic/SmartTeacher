@@ -6,6 +6,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 
 test('store release includes its manifest resources and complete runtime module graph', () => {
+  const reserved = fs.readdirSync(root).filter(name => name.startsWith('_') && name !== '_locales');
+  assert.deepEqual(reserved, [], 'Reserved names prevent Chrome from loading the unpacked project root');
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.version,JSON.parse(read('package.json')).version);
   assert.ok(manifest.description.length <= 132);
