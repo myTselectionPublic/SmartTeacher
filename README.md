@@ -39,27 +39,33 @@ Klik op een schermafbeelding om ze op volledige grootte te bekijken. Alle leerli
   </a>
 </div>
 
-## Handleiding
+<a id="handleiding"></a>
+<a id="belangrijkste-toepassingen"></a>
 
-[Nieuw examen in 6 stappen](#installeren-en-gebruiken) · [Praktijkvoorbeelden](#gebruiksscenarios) · [Sneltoetsen](#nakijken-met-het-toetsenbord) · [Alle functies](#functionaliteiten-in-detail) · [Privacy](#opslag-privacy-en-verwijderen) · [Updates](#updates-en-overstappen-naar-de-web-store) · [Ontwikkeling](#ontwikkelen-controleren-en-verpakken)
+## Wat wil je doen?
 
-## Belangrijkste toepassingen
-
-| Toepassing | Wat je ermee doet |
+| Ik wil… | Ga naar |
 | --- | --- |
-| Examens vraag per vraag nakijken | Leg de vraagmaxima vast en voer behaalde punten in met één toets of een getal. |
-| Fouten aftrekken | Start bij het onderdeelmaximum en registreer elke aftrek afzonderlijk. |
-| Vaardigheden beoordelen | Krijg een apart subtotaal voor Kennis en Toepassing, ook als de vragen door elkaar staan. |
-| Parallelklassen nakijken | Gebruik één examen voor de hele groep en filter op één klas of alle klassen. |
-| Bestaande resultaten analyseren | Laad Smartschool-evaluaties met beschikbare scores en vergelijk ze in tabel, grafiek of boxplot. |
-| Rapportfeedback voorbereiden | Combineer vaste tekst met de naam en scores van elke leerling. Kopieer, beluister, exporteer of verstuur het resultaat. |
-| Werk hergebruiken en bewaren | Deel examenopbouw zonder resultaten of maak een volledige JSON-back-up van één examen. |
+| Een examen nakijken voor één klas of voor parallelklassen | [Nieuw examen in 6 stappen](#installeren-en-gebruiken) |
+| Vragen, maxima en subcategorieën instellen | [Examenopbouw en snelinvoer](#examenopbouw-en-snelinvoer) |
+| Punten invoeren of fouten aftrekken | [Sneltoetsen](#nakijken-met-het-toetsenbord) |
+| Bestaande resultaten uit Smartschool bekijken | [Evaluaties laden](#evaluaties-laden-uit-smartschool) of [alle vakken vergelijken](#alle-vakken-uit-skore-klassenraad) |
+| Resultaten van mijn klas vergelijken | [Tabel, grafiek en boxplot](#klasoverzicht-per-examen) |
+| Persoonlijke feedback maken | [Vakcommentaar en voorlezen](#vakcommentaar-en-voorlezen) |
+| Een examen kopiëren of een back-up maken | [Kopiëren, importeren en exporteren](#examens-overzetten-en-bewaren) |
+
+[Privacy](#opslag-privacy-en-verwijderen) · [Updates](#updates-en-overstappen-naar-de-web-store) · [Ontwikkeling](#ontwikkelen-controleren-en-verpakken)
+
+<a id="gebruiksscenarios"></a>
+<a id="een-examen-nakijken-voor-parallelklassen"></a>
 
 ## Installeren en gebruiken
 
 Hieronder maak je in zes stappen een **examen wiskunde op 30 punten**. Voor **Theorie** trek je fouten af van 10 punten. Voor **Oefeningen** geef je punten per vraag en laat je het resultaat omrekenen naar 20 punten.
 
-### 1. Open SmartTeacher vanuit Smartschool
+<a id="1-open-smartteacher-vanuit-smartschool"></a>
+
+### 1. Installeer SmartTeacher en verbind met Smartschool
 
 1. Installeer [SmartTeacher via de Chrome Web Store](https://chromewebstore.google.com/detail/smartteacher/dkdbphdgfmicbnjhohldalimopkifedb) in Chrome 120 of hoger.
 2. Meld je met je leerkrachtaccount aan op de Smartschool-site van je school. Open het **Skore puntenboek** en laat dat tabblad open.
@@ -97,11 +103,7 @@ Klik op **Examen opslaan**. Via **Vragen instellen** kun je de opbouw later aanp
 
 ### 4. Voer de punten van elke leerling in
 
-Selecteer links een leerling. De blauwe driehoek wijst aan waar je invoer terechtkomt. Met deze zes toetsen kun je de meest gebruikte waarden invoeren zonder telkens naar het toetsenbord te kijken.
-
-| Toets | <kbd>h</kbd> | <kbd>j</kbd> | <kbd>k</kbd> | <kbd>l</kbd> | <kbd>m</kbd> | <kbd>ù</kbd> |
-| --- | --- | --- | --- | --- | --- | --- |
-| Punten | 0,5 | 1 | 1,5 | 2 | 2,5 | 3 |
+Selecteer links een leerling. De blauwe driehoek wijst aan waar je invoer terechtkomt. Gebruik **h** voor 0,5 punt, **j** voor 1, **k** voor 1,5, **l** voor 2, **m** voor 2,5 en **ù** voor 3 punten.
 
 - **Theorie** — Druk op <kbd>j</kbd> en daarna op <kbd>h</kbd> voor twee fouten van 1 en 0,5 punt. Er blijft **8,5/10** over. Druk op <kbd>Tab</kbd> of de **spatiebalk** om af te ronden en naar *Oefeningen* te gaan. Doe dit ook bij een foutloos onderdeel om de volle 10 punten toe te kennen.
 - **Oefeningen** — Elke sneltoets geeft de behaalde score en selecteert meteen de volgende vraag. Gebruik <kbd>n</kbd> voor nul. Na de laatste vraag van een onderdeel ga je automatisch naar het volgende onderdeel als er nog een is.
@@ -117,115 +119,46 @@ Klik op **Publiceer in Smartschool → Evaluaties**. Controleer de school, de gr
 
 > **Controleer vóór je bevestigt.** De nieuwe evaluaties gelden voor de hele groep en blijven ongepubliceerd in Smartschool. Alleen definitieve onderdeelscores van de geselecteerde klas of klassen gaan mee, inclusief nul. Bestaande evaluaties worden niet aangevuld.
 
+<a id="gepersonaliseerd-vakcommentaar-maken"></a>
+
 ### 6. Maak vakcommentaar voor elke leerling
 
 Open **Klasoverzicht → Vakcommentaar** en kies **+ Nieuwe tekst**. Schrijf één bericht en voeg via **Veld invoegen** de voornaam, het totaal en de scores en maxima per onderdeel of subcategorie toe. **Alle velden invoegen** maakt meteen een volledig overzicht. Kies **Tekst opslaan** en selecteer de tekst bij **Standaard voor dit rapport**.
 
-Voor de leerling uit het voorbeeld krijg je dan bijvoorbeeld dit bericht.
+Zo kan het bericht voor Sam eruitzien.
 
 > Dag Sam, je behaalde 22/30 voor wiskunde. Voor Theorie heb je 8,5/10 en voor Oefeningen 13,5/20. Bij de oefeningen scoorde je 6/8 voor Rekenen, 5/8 voor Meetkunde en 5/8 voor Reële getallen.
 
-**Punten op papier noteren?** Kies **Voorlezen → Afspelen**. Je hoort de naam en de scores die je in het bericht hebt opgenomen. Na elke leerling pauzeert SmartTeacher zodat je de punten op het papieren examen kunt schrijven. Druk op <kbd>Enter</kbd> wanneer je klaar bent voor de volgende leerling. Hiervoor heb je een lokale Nederlandstalige stem nodig.
+**Punten op papier noteren?** Kies **Voorlezen → Afspelen**. SmartTeacher pauzeert na elke leerling. Schrijf de punten op het examen en druk op <kbd>Enter</kbd> voor de volgende leerling. Hiervoor heb je een lokale Nederlandstalige stem nodig.
 
-**Vakcommentaar versturen?** Kies **Klasoverzicht → Publiceer in Smartschool → Vakcommentaar**. Controleer het rapport en de ingevulde tekst per leerling. Deze optie geldt voor de **hele groep**, ook als je één klas bekijkt. Alle geldige teksten zijn aangevinkt. De bevestigingsknop vermeldt hoeveel bestaande teksten worden vervangen. Vink een leerling uit om de huidige tekst te behouden. Bevestig met **Vakcommentaar opslaan**.
+**Vakcommentaar versturen?** Kies **Publiceer in Smartschool → Vakcommentaar** voor de hele groep. Kies **Vakcommentaar → Opslaan in Smartschool** voor de geselecteerde klas. [Controleer welke teksten worden vervangen](#gegevens-uitwisselen-met-smartschool) voordat je bevestigt.
 
-Wil je alleen de geselecteerde klas bereiken of een andere opgeslagen tekst gebruiken? Kies **Vakcommentaar → Opslaan in Smartschool**. Dan geldt het klasfilter en staan bestaande teksten standaard uit.
+> **Bewaar je werk.** Je resultaten staan lokaal in dit Chrome-profiel. Maak voor elk examen een [volledige JSON-back-up](#examens-overzetten-en-bewaren).
 
-### Je werk bewaren
+<a id="functionaliteiten-in-detail"></a>
 
-SmartTeacher bewaart examens en scores lokaal in dit browserprofiel. Maak regelmatig een volledige JSON-back-up via **Exporteren**. **Examenopbouw** bevat geen resultaten. CSV en Excel zijn rapporten. Voorlezen vereist een lokale Nederlandse systeemstem. Zie [privacy en gegevens verwijderen](privacy.html).
-
-### Vragen instellen en nakijken
-
-Kies in **Vragen instellen** per onderdeel de **Telwijze**. Bij **Score per vraag tellen** vul je per vraag een maximum en eventueel een subcategorie in. Bij **Fouten tellen** stel je alleen het onderdeelmaximum in. Met **h, j, k, l, m, ù** trek je telkens **0,5, 1, 1,5, 2, 2,5 of 3** punten af, tot minimaal nul. Je kunt ook een positief getal typen, bijvoorbeeld **1,25** of **4.5**, met maximaal vier decimalen. Druk op **Enter** om de aftrek toe te voegen en meteen de volgende fout in te voeren. Met **Ctrl+Z** maak je de laatste stap ongedaan. Druk op **Tab** of **spatie** om af te ronden en naar het volgende onderdeel te gaan. Doe dit ook zonder fouten om het maximum toe te kennen.
-
-Onder **Fouten tellen** zie je elke aftrek apart. Klik op een bedrag om alleen die fout te verwijderen. **Ctrl+Z** zet de fout terug. Bij oudere resultaten zie je de eerder opgeslagen totale aftrek als één bedrag.
-
-**+ Nieuwe evaluaties** opent een leeg ontwerp. Kies **Onderdeel toevoegen** en vul de naam in. Standaard voegt elke maximumtoets bij **Snelinvoer** meteen een vraag toe. Vink **Subcategorieën gebruiken** aan voor de onderdelen waarin elke vraag een subcategorie nodig heeft. Bovenaan verschijnt dan **Subcategorieën beheren**. Alleen in die onderdelen druk je na het maximum op de categorieletter. Het examen wordt pas bewaard wanneer je **Examen opslaan** kiest.
-
-Kies **Importeren** en daarna **Evaluaties laden uit Smartschool** of **Examenopbouw of back-up importeren** (JSON). Bij een Smartschool-import opent het klasoverzicht. SmartTeacher maakt voor het gekozen vak en rapport een apart examen met één onderdeel **Fouten tellen** per puntenevaluatie. Naam, afkorting, datum en maximum worden overgenomen. SmartTeacher laadt ook de beschikbare scores voor de hele groep. Bij 7,25/10 zie je één aftrek van 2,75 punten. Een nul telt als nagekeken, de maximumscore heeft geen aftrek en ontbrekende scores blijven leeg. Is de rapportperiode niet eenduidig, selecteer dan de bijbehorende periode bij **Rapport / periode** en laad opnieuw.
-
-### Klasoverzicht lezen
-
-In **Klasoverzicht** kies je **Tabel**, **Grafiek** of **Boxplot**. In de grafiek kun je resultaten vergelijken per leerling. Kies bij **Score** het totaal, een onderdeel of een zichtbare subcategorie. Met **Alle** zie je per leerling alle onderdelen en het totaal in één grafiek. Elke balk gebruikt het eigen maximum. Het gemiddelde en de mediaan bovenaan gelden voor het totaal.
-
-Met **Punten** en **Percentage** wissel je de weergave van de scores, het gemiddelde en de mediaan. Percentages worden afgerond op maximaal één decimaal. De balken tonen het percentage per leerling. Onder 50% is de balk rood. Een sterretje duidt een voorlopige score aan en een streepje een ontbrekende score. Gemiddelde en mediaan gebruiken alleen volledig nagekeken resultaten. Excel behoudt de tabelweergave.
-
-**Boxplot** toont de spreiding van alle volledig nagekeken scores voor de geselecteerde klassen, per onderdeel en voor het totaal. Kies punten of percentages. De blauwe rechthoek loopt van het eerste tot het derde kwartiel. De donkere lijn geeft de mediaan aan. Oranje stippen markeren uitschieters. Klap **Alle scores** open om de naam en score van elke leerling te zien, van laag naar hoog. Bij gelijke scores krijgt elke leerling een eigen regel. Dit werkt ook bij **Vak → Alle**.
-
-## Gebruiksscenario's
-
-### Een examen nakijken voor parallelklassen
-
-1. Selecteer de groep, **Klas → Alle**, het vak en het rapport.
-2. Kies **+ Nieuwe evaluaties**, geef het examen een naam en voeg een onderdeel Taal toe met **Score per vraag tellen**. Voeg vragen en maxima toe, eventueel met subcategorieën.
-3. Voeg Vertaling toe met **Telwijze → Fouten tellen** en maximum 20. Beide telwijzen kunnen in hetzelfde examen voorkomen.
-4. Kies **Examen opslaan** en selecteer de eerste leerling. Voer bij Taal de behaalde punten in.
-5. Typ bij Vertaling bijvoorbeeld `1,25` en druk op Enter voor een aftrek van 1,25 punt. Druk op Tab zodra het onderdeel volledig is nagekeken, ook bij nul fouten.
-6. Druk op **X** om naar de volgende leerling te gaan. Je kunt tussendoor sluiten en in dezelfde context verder werken.
-7. Open **Klasoverzicht**. Vergelijk alle klassen samen of selecteer één klas. Maak een volledige JSON-back-up en exporteer desgewenst Excel.
-8. Wil je de onderdelen met scores in Smartschool aanmaken, kies dan **Publiceer in Smartschool → Evaluaties** en controleer de bevestiging.
-
-### Bestaande Smartschool-evaluaties analyseren
-
-1. Selecteer groep, vak en het bijbehorende rapport of de periode.
-2. Kies **Importeren → Evaluaties laden uit Smartschool**. De import opent als apart examen in het klasoverzicht.
-3. Kies **Grafiek → Score → Alle** voor onderdelen en totaal per leerling, of **Boxplot** voor de spreiding binnen de geselecteerde klassen.
-4. Wissel tussen punten en percentages en exporteer het overzicht als Excel.
-
-Een lokale wijziging wordt niet automatisch teruggestuurd. De publicatieroute maakt nieuwe evaluaties en vult bestaande Smartschool-evaluaties niet aan.
-
-### Gepersonaliseerd vakcommentaar maken
-
-1. Kijk de gewenste scores na en open **Klasoverzicht → Vakcommentaar**.
-2. Geef de tekst een naam. Schrijf een begroeting en voeg met **Veld invoegen** bijvoorbeeld Voornaam, Totaalscore en Totaalmaximum toe. **Alle velden invoegen** maakt een resultatenoverzicht.
-3. Kies **Tekst opslaan** en selecteer de tekst bij **Standaard voor dit rapport**.
-4. Selecteer verschillende leerlingen om de ingevulde tekst te controleren. Kopieer een tekst of kies **Voorlezen**.
-5. Exporteer **Vakcommentaar per leerling** als Excel, of kies **Publiceer in Smartschool → Vakcommentaar**. Deze publicatieroute stelt teksten voor de hele groep voor, ook als je één klas bekijkt. Controleer leerlingen en vervangingen vóór je opslaat.
-
-## Functionaliteiten in detail
+## Examens instellen en nakijken
 
 ### Verbinding en werkruimte
 
-De werkruimte opent in een apart tabblad vanuit de extensie. Houd de aangemelde Smartschool-tab open in hetzelfde Chrome-profiel. **Verbinden** zoekt een bruikbare schooltab; na verbinding verschijnt **Verbonden** met een vernieuwingsicoon. Klik daarop om opnieuw te verbinden. Je hoeft in SmartTeacher geen wachtwoord in te voeren en hebt toegang tot Skore nodig.
+SmartTeacher opent in een apart tabblad. Houd de aangemelde Smartschool-tab open in hetzelfde Chrome-profiel. Klik op **Verbonden** om de verbinding te vernieuwen. SmartTeacher vraagt geen wachtwoord.
 
 Het extensie-icoon is grijs zonder schooltab, oranje met een open schooltab en oranje met blauwe rand na een geslaagde verbinding. De interface is Nederlandstalig. De demo gebruikt fictieve leerlingen, afzonderlijke opslag en biedt geen Smartschool-import of publicatie.
 
 De school, leerkracht, groep, het vak en het rapport bepalen welke lokale examens je ziet. **Klas → Alle** toont de hele groep; één klas kiezen filtert dezelfde examens en resultaten. Leerlingen staan per klas gegroepeerd, met nakijkvoortgang. Zoeken filtert alleen de leerlingenlijst links, niet het klasoverzicht of de exports. Selecteer een leerling om vanuit het klasoverzicht terug te keren naar nakijken.
 
-### Meer ruimte voor Klasoverzicht
+<a id="vragen-instellen-en-nakijken"></a>
+<a id="examens-beheren-en-opbouwen"></a>
 
-Klik op het pictogram links van **Klasoverzicht** om de leerlingenlijst in of uit te klappen. Dit werkt ook bij **Vak → Alle**. De lijst verschijnt automatisch weer als je teruggaat naar de individuele scores.
+### Examenopbouw en snelinvoer
 
-### Alle vakken uit Skore klassenraad
-
-Gemiddelden verschijnen met maximaal één decimaal. Klik naast de klasnaam op **Vakken en categorieën**. Standaard zijn alle vakken en categorieën aangevinkt. Vink een vak uit om alle kolommen van dat vak te verbergen. Je kunt ook per vak kiezen welke categorieën je ziet, bijvoorbeeld alleen DW bij Wiskunde en zowel DW als ST bij Latijn. Met **Voor alle vakken** wissel je een gedeelde categorie in één keer voor de hele klas.
-
-Kies **Toepassen** om de tabel, grafiek en boxplot bij te werken. Er moet minstens één kolom geselecteerd blijven. Met **Alles selecteren** en **Toepassen** herstel je alle kolommen. De keuze geldt per klas totdat je het rapport opnieuw laadt of van rapport of klas wisselt.
-
-Klik op **Exporteren** naast **Vernieuwen** om de tabel met de geselecteerde vakken en categorieën te downloaden. De afzonderlijke keuze bij **Score** in de grafiek of boxplot beperkt de export niet. Controleer in het venster welke klassen beschikbaar zijn. **Excel** maakt een werkblad per klas met vaste koppen en leerlingnamen. **PDF** gebruikt liggende A3-pagina’s met herhaalde koppen en namen. De PDF bevat afbeeldingen van de tabel. Gebruik Excel om gegevens te kopiëren of te bewerken.
-
-Beide bestanden behouden de vakgroepen, rode scores, het gemiddelde en de mediaan. Ontbrekende klasstatistieken worden per kolom berekend uit de beschikbare cijfers. Bewaar deze bestanden met leerlinggegevens op een veilige plek.
-
-Wissel tussen **Tabel**, **Grafiek** en **Boxplot**. Kies bij **Score** per klas alle kolommen, een scoretype zoals DW over de vakken heen of één kolom van één vak. De grafiek toont balken per leerling. Bij één kolom zie je ook het gemiddelde en de mediaan. De boxplot toont de verdeling per kolom. Klik op een leerling om diens grafiek vanuit de boxplot te openen.
-
-De cijfers komen rechtstreeks uit het rapport. De as loopt standaard van 0 tot 100 en wordt langer voor hogere waarden. SmartTeacher rekent cijfers zonder bekend maximum niet om naar percentages. Een nul telt mee, een ontbrekende of niet-numerieke score niet.
-
-Bij het omlaag scrollen blijven de vaknamen en kolomkoppen van de huidige klas bovenaan zichtbaar. Bij horizontaal scrollen blijven ze uitgelijnd met de scores.
-
-Als het ophalen van de rapportlijst mislukt, blijven eerder geladen rapporten selecteerbaar. Kies een ander rapport of klik op **Vernieuwen** om het opnieuw te proberen.
-
-Kies bij **Vak** de optie **Alle** en selecteer het gewenste rapport. SmartTeacher toont per klas de vakken, deelresultaten en totalen uit het klasoverzicht van Skore klassenraad. De beschikbare kolommen hangen af van het rapport. Gemiddelde, mediaan en rode markeringen komen uit Smartschool. Kies bij **Klas** één klas of **Alle** voor de volledige groep. Ontbreekt het rapport of de toegang voor een klas, dan verschijnt bij die klas een melding.
-
-Selecteer een leerling links om de juiste rij te vinden. Met **Vernieuwen** laad je de rapporten opnieuw. Deze weergave is alleen-lezen en bewaart geen rapportgegevens in je lokale examens. Kies een afzonderlijk vak om verder na te kijken.
-
-### Examens beheren en opbouwen
-
-Een nieuwe live context begint leeg. Je kunt meerdere examens bewaren en wisselen via de examenselector. **+ Nieuwe evaluaties** opent een leeg ontwerp. **Vragen instellen** bewerkt het geselecteerde examen in een ontwerp; annuleren, sluiten of Escape bewaart de eerdere opbouw. Alleen **Examen opslaan** bewaart het ontwerp.
+Bij een nieuwe combinatie van groep, vak en rapport is de examenlijst leeg. Met **+ Nieuwe evaluaties** maak je een examen. Via de keuzelijst wissel je tussen examens. Met **Vragen instellen** bewerk je het geselecteerde examen. Alleen **Examen opslaan** bewaart je wijzigingen.
 
 Elk onderdeel heeft een naam, optionele afkorting en datum, een telwijze en een maximum. Een afkorting verschijnt bijvoorbeeld als **Woordenschat (WS)**. Onderdelen kunnen in de editor afzonderlijk worden in- en uitgeklapt. Vragen krijgen automatisch nummers vanaf 1 binnen elk onderdeel; vraagteksten worden niet opgeslagen. Je kunt vragen en onderdelen toevoegen en verwijderen. Verwijderen van inhoud met scores vraagt bevestiging. Een vraagmaximum mag niet lager zijn dan een al behaalde vraagscore.
 
 Met **Subcategorieën gebruiken** krijgt elke vraag van dat onderdeel een categorie. Via **Subcategorieën beheren** voeg je namen toe, hernoem je ze of verwijder je ongebruikte categorieën. Namen zijn gedeeld binnen het examen; berekeningen gebeuren afzonderlijk per onderdeel. Uitschakelen verwijdert bij opslaan de categorie-indeling en categoriemaxima van dat onderdeel, met behoud van de vraagscores.
+
+Zo kun je vaardigheden apart beoordelen zonder de vragen te herschikken. Geef drie vragen van 2 punten achtereenvolgens de categorieën *Kennis*, *Toepassing* en *Kennis*. Bij scores van 1, 2 en 0 zie je **Kennis 1/4**, **Toepassing 2/2** en **3/6** voor het onderdeel.
 
 Bij **Snelinvoer** zonder subcategorieën voegt elke maximumtoets meteen een vraag toe. Met subcategorieën druk je eerst op de maximumtoets en daarna op de categorieletter. De eerste tien categorieën gebruiken `A Z E R T Y U I O P` in lijstvolgorde. Met Taal als eerste en Cultuur als tweede categorie maakt `h a l z` twee vragen: 0,5 punt Taal en 2 punten Cultuur. Backspace wist het wachtende maximum; Escape of focusverlies stopt snelinvoer. Voor andere maxima en meer categorieën gebruik je de gewone invoervelden.
 
@@ -255,9 +188,9 @@ Selecteer een leerling om bij de eerste onbeantwoorde vraag of onafgeronde foute
 
 Numerieke invoer met komma of punt verschijnt eerst als voorbeeld en wordt pas met Enter verwerkt. Backspace bewerkt het voorbeeld; Escape of Delete annuleert het. Een vraagscore ligt tussen nul en het vraagmaximum. Een aftrek is positief en ondersteunt maximaal vier decimalen; de resterende score daalt nooit onder nul.
 
-Bij vragen schuift een geaccepteerde score automatisch door. Bij foutentelling blijft de selectie staan en zie je elke aftrek afzonderlijk. Klik op een bedrag om alleen die fout te verwijderen. **Bevestig foutentelling met Tab of spatie**, ook bij een foutloos onderdeel. Tot dan is het resultaat voorlopig. Opnieuw aftrekken van een afgerond onderdeel maakt het weer voorlopig. Nul is nagekeken; leeg is niet nagekeken.
+Bij vragen schuift een geaccepteerde score automatisch door. Bij oudere resultaten kan de totale aftrek als één bedrag verschijnen. Bij foutentelling blijft de selectie staan en zie je elke aftrek afzonderlijk. Klik op een bedrag om alleen die fout te verwijderen. **Bevestig foutentelling met Tab of spatie**, ook bij een foutloos onderdeel. Tot dan is het resultaat voorlopig. Opnieuw aftrekken van een afgerond onderdeel maakt het weer voorlopig. Nul is nagekeken; leeg is niet nagekeken.
 
-Na de laatste vraag of het laatste bevestigde onderdeel volgt een geluidssignaal en een controlemelding. Je blijft bij dezelfde leerling. Gebruik **Vorige leerling**, **Volgende leerling** of X om te wisselen. Er wordt niet van de laatste naar de eerste leerling gesprongen. Ongeldige invoer geeft een melding en, wanneer beschikbaar, een waarschuwingsgeluid. Nakijksneltoetsen zijn uitgeschakeld tijdens typen in velden en in dialoogvensters.
+Na het eindsignaal blijf je bij dezelfde leerling. Gebruik **Vorige leerling**, **Volgende leerling** of X om te wisselen. Bij de laatste leerling stopt de reeks. Sneltoetsen zijn uitgeschakeld in invoervelden en dialoogvensters.
 
 ### Omrekenen en totalen
 
@@ -269,19 +202,61 @@ Elke gebruikte subcategorie kan per onderdeel een eigen maximum krijgen. Die omr
 
 Onvolledige totalen zijn voorlopig. Scores strikt onder 50% worden rood zodra er een resultaat is; exact 50% en nog niet begonnen onderdelen krijgen die markering niet. Het overzicht blijft tijdens het nakijken in beeld op grotere schermen.
 
-### Klasanalyse
+## Resultaten vergelijken
 
-De tabel toont resultaten per onderdeel en totaal, met optionele subcategoriekolommen. De grafiek vergelijkt leerlingen voor de gekozen score; **Alle** toont alle onderdelen plus totaal per leerling. Elke balk gebruikt het eigen maximum. Punten/percentages wijzigen de grafische weergave; tabel en Excel blijven punten tonen.
+<a id="klasanalyse"></a>
+<a id="klasoverzicht-lezen"></a>
+<a id="meer-ruimte-voor-klasoverzicht"></a>
 
-Een streepje betekent geen score, een sterretje voorlopig. Gemiddelde en mediaan gebruiken alleen volledig nagekeken resultaten voor de betreffende kolom, inclusief nul. Een leerling kan dus wel meetellen voor één onderdeel en nog niet voor het totaal. Bij **Alle** in de grafiek gelden de statistieken bovenaan voor het totaal.
+### Klasoverzicht per examen
 
-De boxplot groepeert volledig nagekeken scores per onderdeel en voor het totaal. Hij toont aantallen, minimum, kwartielen, mediaan, maximum en uitklapbaar **Alle scores**, inclusief herhalingen. De lijnen lopen tot waarnemingen binnen 1,5 interkwartielafstand; oranje stippen zijn uitschieters. Alle analyses volgen het klasfilter.
+Klik op het pictogram links van **Klasoverzicht** om de leerlingenlijst in of uit te klappen. Dit werkt ook bij **Vak → Alle**. De lijst verschijnt automatisch weer als je teruggaat naar de individuele scores.
 
-### Commentaarsjablonen, kopiëren en spraak
+Alle weergaven volgen het klasfilter. Een streepje betekent dat een score ontbreekt. Een sterretje duidt een voorlopige score aan. Gemiddelde en mediaan tellen per kolom alleen volledig nagekeken resultaten mee, inclusief nul. Een leerling kan dus al meetellen voor één onderdeel en nog niet voor het totaal. Gemiddelden verschijnen met maximaal één decimaal.
+
+- **Tabel** toont de scores per onderdeel en het totaal in punten. Je kunt de subcategorieën tonen of verbergen.
+- **Grafiek** vergelijkt leerlingen. Kies bij **Score** een onderdeel, een zichtbare subcategorie of het totaal. Met **Alle** zie je alle onderdelen en het totaal per leerling. Elke balk gebruikt het eigen maximum. De statistieken bovenaan gelden dan voor het totaal.
+- **Boxplot** toont de spreiding per onderdeel en voor het totaal. De blauwe rechthoek loopt van het eerste tot het derde kwartiel. De donkere lijn geeft de mediaan aan. De lijnen lopen tot de uiterste scores binnen 1,5 keer de interkwartielafstand. Oranje stippen markeren uitschieters. Klap **Alle scores** open voor de namen en scores van laag naar hoog, ook bij gelijke scores.
+
+In de grafiek en de boxplot wissel je tussen **Punten** en **Percentage**. De tabel en de Excel-export blijven in punten.
+
+<a id="bestaande-smartschool-evaluaties-analyseren"></a>
+
+### Evaluaties laden uit Smartschool
+
+1. Kies de groep, het vak en het rapport. Als de periode niet eenduidig is, kies je bij **Rapport / periode** de bijbehorende periode.
+2. Kies **Importeren → Evaluaties laden uit Smartschool**. Er opent een nieuw lokaal examen in **Klasoverzicht** met de beschikbare scores van de hele groep.
+3. Vergelijk de resultaten in de grafiek of boxplot. Via **Exporteren** kun je de tabel opslaan als Excel-bestand.
+
+Elke puntenevaluatie wordt een onderdeel **Fouten tellen** met dezelfde naam, afkorting, datum en maximumscore. Bij 7,25/10 zie je één aftrek van 2,75 punten. Een nul telt als nagekeken, de maximumscore heeft geen aftrek en ontbrekende scores blijven leeg. Lokale wijzigingen worden niet automatisch teruggestuurd.
+
+### Alle vakken uit Skore klassenraad
+
+Kies bij **Vak** de optie **Alle** en selecteer het gewenste rapport. SmartTeacher toont per klas de vakken, deelresultaten en totalen uit het klasoverzicht van Skore klassenraad. De beschikbare kolommen hangen af van het rapport. Gemiddelde, mediaan en rode markeringen komen uit Smartschool. Kies bij **Klas** één klas of **Alle** voor de volledige groep. Ontbreekt het rapport of de toegang voor een klas, dan verschijnt bij die klas een melding.
+
+Klik naast de klasnaam op **Vakken en categorieën**. Standaard zijn alle vakken en categorieën aangevinkt. Vink een vak uit om alle kolommen van dat vak te verbergen. Je kunt ook per vak kiezen welke categorieën je ziet, bijvoorbeeld alleen DW bij Wiskunde en zowel DW als ST bij Latijn. Met **Voor alle vakken** wissel je een gedeelde categorie in één keer voor de hele klas.
+
+Kies **Toepassen** om de tabel, grafiek en boxplot bij te werken. Er moet minstens één kolom geselecteerd blijven. Met **Alles selecteren** en **Toepassen** herstel je alle kolommen. De keuze geldt per klas totdat je het rapport opnieuw laadt of van rapport of klas wisselt.
+
+Wissel tussen **Tabel**, **Grafiek** en **Boxplot**. Kies bij **Score** per klas alle kolommen, een scoretype zoals DW over de vakken heen of één kolom van één vak. De grafiek toont balken per leerling. Bij één kolom zie je ook het gemiddelde en de mediaan. De boxplot toont de verdeling per kolom. Klik op een leerling om diens grafiek vanuit de boxplot te openen.
+
+De cijfers komen rechtstreeks uit het rapport. De as loopt standaard van 0 tot 100 en wordt langer voor hogere waarden. SmartTeacher rekent cijfers zonder bekend maximum niet om naar percentages. Een nul telt mee, een ontbrekende of niet-numerieke score niet.
+
+Bij het omlaag scrollen blijven de vaknamen en kolomkoppen van de huidige klas bovenaan zichtbaar. Bij horizontaal scrollen blijven ze uitgelijnd met de scores. Selecteer een leerling links om de juiste rij te vinden.
+
+Klik op **Exporteren** naast **Vernieuwen** om de tabel met de geselecteerde vakken en categorieën te downloaden. De afzonderlijke keuze bij **Score** in de grafiek of boxplot beperkt de export niet. Controleer in het venster welke klassen beschikbaar zijn. **Excel** maakt een werkblad per klas met vaste koppen en leerlingnamen. **PDF** gebruikt liggende A3-pagina’s met herhaalde koppen en namen. De PDF bevat afbeeldingen van de tabel. Gebruik Excel om gegevens te kopiëren of te bewerken.
+
+Beide bestanden behouden de vakgroepen, rode scores, het gemiddelde en de mediaan. Ontbrekende klasstatistieken worden per kolom berekend uit de beschikbare cijfers. Bewaar deze bestanden met leerlinggegevens op een veilige plek.
+
+Met **Vernieuwen** laad je de rapporten opnieuw. Deze weergave is alleen-lezen en bewaart geen rapportgegevens in je lokale examens. Kies een afzonderlijk vak om verder na te kijken. Als het ophalen van de rapportlijst mislukt, blijven eerder geladen rapporten selecteerbaar. Kies een ander rapport of klik op **Vernieuwen** om het opnieuw te proberen.
+
+<a id="commentaarsjablonen-kopiëren-en-spraak"></a>
+
+## Vakcommentaar en voorlezen
 
 Via **Vakcommentaar** beheer je meerdere benoemde teksten per examen. Namen moeten uniek zijn; naam en tekst mogen niet leeg zijn. Je kunt teksten bewerken, opslaan en na bevestiging verwijderen. Bij **Standaard voor dit rapport** kies je één opgeslagen tekst of geen standaard. De standaard hoort bij het lokale examen; het doelrapport volgt de selectie in het hoofdvenster.
 
-**Veld invoegen → Invoegen** plaatst op de cursorpositie een voornaam, score of maximum per onderdeel/subcategorie, of examentotaal/-maximum. **Alle velden invoegen** maakt een begroeting en resultatenoverzicht. Bijvoorbeeld:
+Gebruik **Veld invoegen** om een veld op de cursorpositie te plaatsen. Zo ziet een korte sjabloontekst eruit.
 
 ```text
 Dag {{Voornaam}},
@@ -290,13 +265,36 @@ Je behaalde {{Totaalscore}} op {{Totaalmaximum}}.
 
 Gebruik de veldknoppen om scorevelden correct te koppelen. De leerlingkeuze toont dezelfde tekst met andere leerlinggegevens; je wijst geen aparte sjablonen per leerling toe. De kopieerknoppen kopiëren de oorspronkelijke sjabloontekst of het ingevulde voorbeeld. Ontbrekende scores of vervallen velden worden gemarkeerd; een onvolledig voorbeeld kan niet via de voorbeeldknop worden gekopieerd of voorgelezen.
 
-**Voorlezen** gebruikt de opgeslagen standaardtekst en opent gepauzeerd bij de geselecteerde leerling. Kies **Afspelen / Pauzeren**. Handmatig wisselen stopt de spraak en blijft gepauzeerd. Na volledig afspelen leest Enter de volgende leerling voor; aan het einde sluit Enter de lezer. Sluiten stopt de spraak. Zonder lokale Nederlandse stem verschijnt een melding; installeer dan een Nederlandse systeemstem en probeer opnieuw. Er is geen online terugvalstem.
+**Voorlezen** opent gepauzeerd bij de geselecteerde leerling en gebruikt de opgeslagen standaardtekst. Als je handmatig van leerling wisselt, stopt de spraak. Na de laatste leerling sluit Enter de lezer. Ontbreekt een lokale Nederlandstalige stem, installeer dan een systeemstem. De tekst gaat nooit naar een online spraakdienst.
 
-### Bestandsimport en exports
+<a id="controle-vóór-schrijven-naar-smartschool"></a>
 
-Kies **Exporteren → Kopiëren naar een andere groep of een ander rapport**. Kies de groep en het vak, selecteer het doelrapport of de periode en klik op **Kopiëren**. De kopie staat klaar zodra je die bestemming opent. Het bronexamen blijft open. Klassen binnen dezelfde groep delen hun examen voor hetzelfde vak en rapport.
+## Gegevens uitwisselen met Smartschool
 
-Voor een ander browserprofiel kies je **Exporteren → Examenopbouw en vakcommentaar**. Open de bestemming en laad het JSON-bestand via **Importeren → Examenopbouw of back-up importeren**. Beide routes nemen de vragen, instellingen, sjablonen, invulvelden en standaardtekst mee. Leerlingkoppelingen en scores blijven achter.
+Houd SmartTeacher en de Smartschool-tab open tijdens het versturen. Nieuwe evaluaties blijven **ongepubliceerd** en zijn dus niet meteen zichtbaar voor leerlingen. Zonder datum gebruikt SmartTeacher de datum van vandaag. Een evaluatie met dezelfde naam op dezelfde datum wordt overgeslagen.
+
+Voor vakcommentaar geldt het rapport dat je in het hoofdvenster selecteert. Een periode wordt alleen automatisch gekoppeld als er precies één bijbehorend rapport is. Zonder standaardtekst of gekozen rapport opent eerst de teksteditor.
+
+Controleer voor welke leerlingen de actie geldt.
+
+| Actie | Bereik en bestaande gegevens |
+| --- | --- |
+| Evaluaties laden | Leest evaluaties en beschikbare scores van de hele groep; maakt een apart lokaal examen |
+| Evaluaties aanmaken | Maakt evaluaties voor de hele groep, maar verstuurt alleen definitieve onderdeelscores van de geselecteerde klas(sen); vult bestaande evaluaties niet aan |
+| Publiceer → Vakcommentaar | Gebruikt de standaardtekst voor de hele groep; geldige teksten zijn aangevinkt, inclusief vervangingen |
+| Vakcommentaar → Opslaan in Smartschool | Gebruikt de gekozen opgeslagen tekst en het klasfilter; bestaande teksten staan standaard uit |
+
+Onderdelen zonder positief geheel maximum worden bij evaluatiepublicatie overgeslagen: een lokaal toegestaan maximum van bijvoorbeeld 7,5 is dus niet geschikt voor deze route. Onvolledige en te lange vakcommentaren worden overgeslagen. Controleer de doelcontext, geselecteerde leerlingen en vervangingen voordat je bevestigt. Bij een onderbreking stopt het versturen; controleer in Skore wat al is opgeslagen. Er is geen automatische herhaling of herstel van vervangen schoolteksten en SmartTeacher kan schoolwijzigingen niet ongedaan maken.
+
+<a id="je-werk-bewaren"></a>
+<a id="bestandsimport-en-exports"></a>
+
+## Examens overzetten en bewaren
+
+- **In hetzelfde browserprofiel** kies je onder **Exporteren** de optie **Kopiëren naar een andere groep of een ander rapport**. Selecteer groep, vak en rapport en klik op **Kopiëren**. De kopie staat klaar zodra je die bestemming opent.
+- **In een ander browserprofiel** laad je het bestand **Examenopbouw en vakcommentaar** via **Importeren → Examenopbouw of back-up importeren**.
+
+Beide routes nemen de examenopbouw en de commentaarsjablonen mee, inclusief velden en standaardtekst. Leerlingkoppelingen en scores blijven achter.
 
 **Importeren → Examenopbouw of back-up importeren** accepteert SmartTeacher-JSON van versie 1, maximaal 5 MB. Elke import maakt een apart examen met **(import)** achter de naam. Een opbouwbestand bevat geen resultaten. Een volledige back-up herstelt scores alleen in dezelfde school-/leerkracht-/groeps-/vak-/rapportcontext, inclusief ondersteunde oudere contextsleutels. In een andere context blijft alleen de opbouw met sjablonen over; de oorspronkelijke back-up en bestaande examens blijven bestaan.
 
@@ -311,23 +309,6 @@ Voor een ander browserprofiel kies je **Exporteren → Examenopbouw en vakcommen
 
 Exports worden lokaal gemaakt. Excel blijft een tabel wanneer je een grafiek of boxplot bekijkt. CSV en Excel kun je niet als back-up importeren. Een volledige back-up betreft één geselecteerd examen; exporteer elk belangrijk examen afzonderlijk. Opbouwbestanden bevatten wel jouw vrije tekst, dus controleer sjablonen vóór je ze deelt.
 
-### Controle vóór schrijven naar Smartschool
-
-Houd SmartTeacher en de Smartschool-tab open tijdens het versturen. Nieuwe evaluaties blijven **ongepubliceerd** en zijn dus niet meteen zichtbaar voor leerlingen. Zonder datum gebruikt SmartTeacher de datum van vandaag. Een evaluatie met dezelfde naam op dezelfde datum wordt overgeslagen.
-
-Voor vakcommentaar geldt het rapport dat je in het hoofdvenster selecteert. Een periode wordt alleen automatisch gekoppeld als er precies één bijbehorend rapport is. Zonder standaardtekst of gekozen rapport opent eerst de teksteditor.
-
-Het klasbereik verschilt per actie:
-
-| Actie | Bereik en bestaande gegevens |
-| --- | --- |
-| Evaluaties laden | Leest evaluaties en beschikbare scores van de hele groep; maakt een apart lokaal examen |
-| Evaluaties aanmaken | Maakt evaluaties voor de hele groep, maar verstuurt alleen definitieve onderdeelscores van de geselecteerde klas(sen); vult bestaande evaluaties niet aan |
-| Publiceer → Vakcommentaar | Gebruikt de standaardtekst voor de hele groep; geldige teksten zijn aangevinkt, inclusief vervangingen |
-| Vakcommentaar → Opslaan in Smartschool | Gebruikt de gekozen opgeslagen tekst en het klasfilter; bestaande teksten staan standaard uit |
-
-Onderdelen zonder positief geheel maximum worden bij evaluatiepublicatie overgeslagen: een lokaal toegestaan maximum van bijvoorbeeld 7,5 is dus niet geschikt voor deze route. Onvolledige en te lange vakcommentaren worden overgeslagen. Controleer de doelcontext, geselecteerde leerlingen en vervangingen voordat je bevestigt. Bij een onderbreking stopt het versturen; controleer in Skore wat al is opgeslagen. Er is geen automatische herhaling of herstel van vervangen schoolteksten en SmartTeacher kan schoolwijzigingen niet ongedaan maken.
-
 ## Opslag, privacy en verwijderen
 
 Examens, punten, omrekeninstellingen en sjablonen worden automatisch bewaard in `chrome.storage.local` van dit Chrome-profiel. Sluiten van het tabblad wist ze niet. Tijdelijke verbindingsgegevens staan in sessieopslag; de demo gebruikt afzonderlijke lokale websiteopslag. Er is geen Chrome Sync, ontwikkelaarsbackend, reclame of analytics.
@@ -338,9 +319,9 @@ Bewaar exports en klembordteksten volgens je schoolafspraken: ze kunnen persoons
 
 ## Updates en overstappen naar de Web Store
 
-Zie je na een update alleen de onderdelen zonder punten? Laad de extensie opnieuw via `chrome://extensions`, sluit het oude SmartTeacher-tabblad en open SmartTeacher opnieuw vanuit Smartschool. Kies opnieuw **Importeren** en **Evaluaties laden uit Smartschool**. Dit maakt een nieuw examen en laat eerder geïmporteerde examens ongemoeid. Kies **Alle** om de hele groep te bekijken.
+Maak vóór een update een volledige JSON-back-up van elk belangrijk examen. Werk een uitgepakte installatie bij in dezelfde map en klik op **Opnieuw laden**. Een Web Store-installatie kan een ander extensie-ID hebben en deelt dan geen opslag met de uitgepakte installatie. Bewaar de oude installatie tot je de [back-ups hebt hersteld en gecontroleerd](#examens-overzetten-en-bewaren).
 
-Exporteer vóór een update alle belangrijke examens als volledige JSON-back-up. Werk een uitgepakte installatie bij in dezelfde map en klik op **Opnieuw laden**. Een Web Store-installatie kan een ander extensie-ID hebben en deelt dan geen opslag met de uitgepakte installatie. Bewaar de oude installatie tot je in dezelfde Smartschool-context je back-ups hebt geïmporteerd en gecontroleerd. Een andere school-/leerkracht-/rapportcontext importeert alleen de opbouw en wist scores uit die import; het origineel blijft bestaan. Sla bewaarde exports veilig op.
+Zie je na een update alleen de onderdelen zonder punten? Laad de extensie opnieuw via `chrome://extensions`, sluit het oude SmartTeacher-tabblad en open SmartTeacher opnieuw vanuit Smartschool. Kies opnieuw **Importeren** en **Evaluaties laden uit Smartschool**. Dit maakt een nieuw examen en laat eerder geïmporteerde examens ongemoeid. Kies **Alle** om de hele groep te bekijken.
 
 ## Ontwikkelen, controleren en verpakken
 
