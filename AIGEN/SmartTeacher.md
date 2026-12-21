@@ -112,7 +112,7 @@ Use dependency-free HTML, CSS and JavaScript ES modules. Target Chrome Manifest 
 
 | File | Responsibility |
 | --- | --- |
-| manifest.json | SmartTeacher, action, module service worker, permissions `scripting`, `storage`, host access `https://*.smartschool.be/*` and `https://*.smartschool.nl/*` |
+| manifest.json | SmartTeacher for SmartSchool, action, module service worker, permissions `scripting`, `storage`, host access `https://*.smartschool.be/*` and `https://*.smartschool.nl/*` |
 | background.js, bridge.js | Tab discovery, trusted extension-page messages, scoped reads and confirmed evaluation, grade and report comment writes in the original tab |
 | toolbar.js, icon.js | Connection icon lifecycle and shared original canvas artwork; tab events and session state |
 | app.html, app.js, styles.css | Dutch workspace, selectors, roster, editor, score entry, class overview, persistence, sound and toasts |
@@ -430,6 +430,8 @@ Extract to a permanent folder. Open `chrome://extensions`, enable Developer mode
 
 - Check red score boundaries, sticky overview, comment placeholder validity after edits, template transfer without scores, and the comment workbook's three statuses. Test Dutch speech formatting and paused navigation with simulated speech. Verify that remote-only, empty and non-Dutch-only voice lists never invoke speak, and that a local nl-BE voice wins over both a local nl-NL and a remote nl-BE voice.
 
+Verify the name in the packaged manifest and the listing name in store/SUBMISSION.md both read “SmartTeacher for SmartSchool” with that capitalization. Keep SmartTeacher as the short product name in the workspace, toolbar action and filenames. This metadata change requires no migration.
+
 ### README coverage and verification
 
 Use the Dutch “Wat wil je doen?” table as navigation. Keep the parallel-class grading and personalized comment scenarios in the six-step example. Give imported evaluations their own steps under Resultaten vergelijken, alongside the per-exam overview and the all-subject report. Explain report selection before filtering or exporting. Keep one reference for each task and retain old section links with HTML anchors when merging headings. Check for duplicate paragraphs and verify every internal link in the rendered page.
@@ -664,6 +666,7 @@ The following archive preserves the project requests, including earlier wording 
 92. Publish this as version 2.1.0.
 93. Round the average to at most one decimal.
 94. Check the README for repeated descriptions and make headings match their sections.
+95. Change the Chrome Web Store listing name to “SmartTeacher for SmartSchool”.
 
 ### Prepare Chrome Web Store submission
 

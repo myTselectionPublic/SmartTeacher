@@ -15,7 +15,9 @@ Verified locally on 21 December 2026 using Node.js 24.11.1, Puppeteer 26.3.0 and
 
 Artifact: `SmartTeacher.zip`
 
-SHA-256: `683f4bf27bedbc3166c9a2a4333ee374e30a7734af482eb038deb5eec6e51a8d`
+SHA-256: `fd3c78bda982b61db8f58b18004e08c545169f226d9e7a13b23b763f94d24108`
+
+Verified the packaged manifest name and store submission name both match “SmartTeacher for SmartSchool”. All 32 tests passed and the ZIP contains exactly the 19 expected files. Store publication remains separate.
 
 The local documentation refresh preserves the 2.1.0 runtime. Checked internal links, six images, five full-size gallery links and page width in local Chrome previews at 375 and 1280 pixels. All 32 tests passed. The original v2.1.0 package had SHA-256 `a873e114ae091a6281985147f3de2b4361de858f3fcdef4717d762fd2f07bd8e`.
 

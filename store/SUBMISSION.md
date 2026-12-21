@@ -4,7 +4,7 @@ This is the copy-and-paste submission kit. It does not publish the extension or 
 
 ## Store listing (Dutch)
 
-**Name:** SmartTeacher
+**Name:** SmartTeacher for SmartSchool
 
 **Summary (also in manifest):** Werkt enkel voor leerkrachten! Voer snel punten in, bewaar vakcommentaren in Smartschool en exporteer het klasoverzicht.
 
