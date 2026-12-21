@@ -1,4 +1,4 @@
-# SmartTeacher
+# SmartTeacher for SmartSchool
 
 ![SmartTeacher — Punten en vakcommentaar voor Smartschool](store-assets/marquee-1400x560.png)
 
